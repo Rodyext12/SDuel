@@ -94,7 +94,7 @@ Each topic has its own folder under `src/`, with a `.hpp` (what other files can 
 | `ui/` | `Widgets` (buttons, text boxes), `Menus` (Tab menu), `Hud`, `MultiplayerMenu` |
 | `range/` | The shooting range sensitivity test |
 | `lobby/` | The lobby and duel pads |
-| `net/` | `Multiplayer` (shared), `Host`, `Client`, and `net_transport` (Steam lobbies and Steam networking) |
+| `net/` | `Multiplayer` (shared), `Host`, `Client`, and `net_transport` (Steam lobbies and Steam networking, using Steam's plain C API so any compiler works) |
 
 Files include each other relative to `src/`, for example `#include "game/Bots.hpp"`. Anything only used inside one
 `.cpp` stays `static` in that file; anything shared is declared in its header.
@@ -117,6 +117,14 @@ The build copies `steam_api64.dll` (`libsteam_api.so` on Linux) and `steam_appid
 together if you share the game with friends.
 
 - **Windows**: install Visual Studio (with the "Desktop development with C++" workload), open this folder, press Run.
+- **Windows build from Linux** (MinGW-w64): install the cross compiler (`sudo apt install g++-mingw-w64-x86-64`, or
+  `sudo pacman -S mingw-w64-gcc` on Arch), then:
+  ```bash
+  cmake -S . -B build-win -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-w64.cmake
+  cmake --build build-win -j4
+  ```
+  `build-win/` then holds `SniperDuels.exe`, `steam_api64.dll` and `steam_appid.txt`. Copy all three to the Windows
+  PC. MinGW's runtime is built into the .exe, so nothing else needs installing there.
 - **macOS**: `xcode-select --install` and `brew install cmake`.
 - **Linux (Debian/Ubuntu)**: `sudo apt install build-essential cmake git libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libgl1-mesa-dev`
 

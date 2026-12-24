@@ -19,6 +19,9 @@ FetchContent_Declare(raylib
 
 FetchContent_MakeAvailable(raylib)
 
+# Builds with Visual Studio on Windows, GCC/Clang on Linux, and MinGW-w64 from Linux for Windows
+# (see cmake/mingw-w64.cmake).
+
 # --- Steamworks SDK (online play) ---
 # Valve's license doesn't let us download it automatically, so it has to be on your PC. Either:
 #   - unzip it so this exists: steamworks_sdk/sdk/public/steam/steam_api.h   (next to this file), or
@@ -41,11 +44,14 @@ endif()
 set(_steam_bin "${STEAMWORKS_DIR}/redistributable_bin")
 if(WIN32)
   if(CMAKE_SIZEOF_VOID_P EQUAL 8)
-    set(STEAM_LIB "${_steam_bin}/win64/steam_api64.lib")
     set(STEAM_DLL "${_steam_bin}/win64/steam_api64.dll")
+    set(STEAM_LIB "${_steam_bin}/win64/steam_api64.lib")
   else()
-    set(STEAM_LIB "${_steam_bin}/steam_api.lib")
     set(STEAM_DLL "${_steam_bin}/steam_api.dll")
+    set(STEAM_LIB "${_steam_bin}/steam_api.lib")
+  endif()
+  if(MINGW)
+    set(STEAM_LIB "${STEAM_DLL}")   # MinGW's linker reads the DLL directly; the .lib is made for Visual Studio
   endif()
 elseif(APPLE)
   set(STEAM_LIB "${_steam_bin}/osx/libsteam_api.dylib")
@@ -90,7 +96,11 @@ target_include_directories(SniperDuels PRIVATE src)
 target_include_directories(SniperDuels PRIVATE "${STEAMWORKS_DIR}/public")
 target_link_libraries(SniperDuels PRIVATE raylib "${STEAM_LIB}")
 if(WIN32)
-  target_link_libraries(SniperDuels PRIVATE opengl32 winmm)
+  target_link_libraries(SniperDuels PRIVATE opengl32 gdi32 winmm)
+endif()
+if(MINGW)
+  # Put MinGW's C++ runtime inside the .exe, so it runs on Windows PCs that don't have MinGW installed.
+  target_link_options(SniperDuels PRIVATE -static -static-libgcc -static-libstdc++)
 endif()
 if(UNIX AND NOT APPLE)
   set_target_properties(SniperDuels PROPERTIES BUILD_RPATH "$ORIGIN" INSTALL_RPATH "$ORIGIN")
