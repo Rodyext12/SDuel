@@ -47,10 +47,11 @@ int main() {
     LoadProfile();
     GoToLobby();
 
-    while (!WindowShouldClose()) {
+    while (!WindowShouldClose() && !game.quit) {
         float dt = std::min(GetFrameTime(), 0.05f);
         int sw = GetScreenWidth(), sh = GetScreenHeight();
 
+        UiBeginFrame();  // controller navigation for menus
         NetUpdate(dt);
         HandleSteamOverlay();
         if (game.screen == SCR_LOBBY) UpdateLobby(dt);
@@ -126,6 +127,8 @@ int main() {
             DrawLobbyHUD(cam, sw, sh);
             if (game.menu == MENU_ROOM) {
                 MenuRoom(sw, sh);
+            } else if (game.menu == MENU_PAUSE) {
+                MenuLobbyPause(sw, sh);
             } else if (game.menu != MENU_NONE) {
                 DrawHubTabs(sw);
                 if (game.menu == MENU_HUB_CASES) MenuCases(sw, sh);

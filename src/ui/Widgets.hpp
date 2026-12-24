@@ -7,6 +7,18 @@
 
 extern int tbFocus;
 
+// --- Controller support for menus ---
+// Every Button (and anything passed to UiPick) remembers where it was drawn. With a controller, the D-pad or
+// left stick moves a highlight to the nearest one in that direction and A presses it. Moving the mouse
+// switches back to mouse mode.
+void UiBeginFrame();          // once per frame, before the game updates and draws menus
+bool UiPadMode();             // the controller was used last, so the highlight is showing
+bool UiBack();                // Esc, or B on a controller
+bool UiTabLeft();             // LB on a controller
+bool UiTabRight();            // RB on a controller
+bool UiPick(Rectangle r);     // a clickable area that isn't a Button (skin cards): true when clicked or pressed with A
+bool UiFocused(Rectangle r);  // the controller highlight is on this area
+
 void DrawSkinPreview(const Skin* s, int weapon, Rectangle r);
 bool Button(Rectangle r, const char* text, bool enabled = true, Color base = {45, 50, 70, 255});
 void DrawTextCentered(const char* t, int cx, int y, int fs, Color c);

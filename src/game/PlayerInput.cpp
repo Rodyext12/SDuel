@@ -6,6 +6,21 @@
 #include "../save/Profile.hpp"
 #include "../skins/Skins.hpp"
 
+Vector2 PadStickRaw(bool right) {
+    if (!IsGamepadAvailable(0)) return {0, 0};
+    return {GetGamepadAxisMovement(0, right ? GAMEPAD_AXIS_RIGHT_X : GAMEPAD_AXIS_LEFT_X),
+            GetGamepadAxisMovement(0, right ? GAMEPAD_AXIS_RIGHT_Y : GAMEPAD_AXIS_LEFT_Y)};
+}
+
+Vector2 PadStick(bool right) {
+    Vector2 v = PadStickRaw(right);
+    float len = sqrtf(v.x * v.x + v.y * v.y), dz = profile.deadzone;
+    if (len <= dz || len < 1e-4f) return {0, 0};
+    // Round (radial) deadzone, so diagonals aren't cut off, rescaled so it starts from 0 at the edge.
+    float scaled = std::min((len - dz) / (1.f - dz), 1.f);
+    return {v.x / len * scaled, v.y / len * scaled};
+}
+
 void PlayerLook(Fighter& p) {
     if (game.inputBlocked) return;
     float zoom = game.screen == SCR_LOBBY ? 1.f : (p.weapon == W_SNIPER ? Lerp(view.fov / 78.f, 0.27f, Smooth(p.scopeT)) : view.fov / 78.f);
@@ -14,8 +29,9 @@ void PlayerLook(Fighter& p) {
     p.pitch -= md.y * profile.sens * zoom;
     if (IsGamepadAvailable(0)) {
         float dt = GetFrameTime();
-        p.yaw -= GetGamepadAxisMovement(0, GAMEPAD_AXIS_RIGHT_X) * 3.2f * dt * zoom;
-        p.pitch -= GetGamepadAxisMovement(0, GAMEPAD_AXIS_RIGHT_Y) * 2.4f * dt * zoom;
+        Vector2 look = PadStick(true);
+        p.yaw -= look.x * 3.2f * dt * zoom;
+        p.pitch -= look.y * 2.4f * dt * zoom;
     }
     p.pitch = Clamp(p.pitch, -1.5f, 1.5f);
 }
@@ -30,8 +46,9 @@ void PlayerMove(Fighter& p, float dt, bool frozen) {
     bool jump = IsKeyDown(KEY_SPACE);
     bool crouch = IsKeyDown(KEY_C) || IsKeyDown(KEY_LEFT_CONTROL);
     if (IsGamepadAvailable(0)) {
-        wish = Vector3Add(wish, Vector3Scale(rt, GetGamepadAxisMovement(0, GAMEPAD_AXIS_LEFT_X)));
-        wish = Vector3Subtract(wish, Vector3Scale(fw, GetGamepadAxisMovement(0, GAMEPAD_AXIS_LEFT_Y)));
+        Vector2 move = PadStick(false);
+        wish = Vector3Add(wish, Vector3Scale(rt, move.x));
+        wish = Vector3Subtract(wish, Vector3Scale(fw, move.y));
         jump = jump || IsGamepadButtonDown(0, GAMEPAD_BUTTON_RIGHT_FACE_DOWN);
         crouch = crouch || IsGamepadButtonDown(0, GAMEPAD_BUTTON_RIGHT_FACE_RIGHT);
     }

@@ -1,4 +1,5 @@
 #include "Menus.hpp"
+#include "../game/PlayerInput.hpp"
 #include "../game/Game.hpp"
 #include "../range/Range.hpp"
 #include "../save/Profile.hpp"
@@ -11,11 +12,15 @@ void DrawHubTabs(int sw) {
     DrawText(TextFormat("Coins: %d", profile.coins), sw - 220, 30, 26, GOLD);
     const char* tabs[] = {"CASES", "INVENTORY", "MULTIPLAYER", "SETTINGS"};
     Menu ids[] = {MENU_HUB_CASES, MENU_HUB_INV, MENU_HUB_MP, MENU_HUB_SETTINGS};
+    int cur = 0;
+    for (int i = 0; i < 4; i++) if (game.menu == ids[i]) cur = i;
     for (int i = 0; i < 4; i++) {
         Rectangle r{340.f + i * 170, 20, 160, 44};
         if (Button(r, tabs[i], true, game.menu == ids[i] ? Color{90, 70, 30, 255} : Color{45, 50, 70, 255})) game.menu = ids[i];
     }
-    DrawText("TAB / ESC to close", sw - 220, 62, 14, GRAY);
+    if (UiTabLeft()) game.menu = ids[(cur + 3) % 4];   // LB / RB flip through the tabs
+    if (UiTabRight()) game.menu = ids[(cur + 1) % 4];
+    DrawText(UiPadMode() ? "LB / RB tabs   B to close" : "TAB / ESC to close", sw - 220, 62, 14, GRAY);
 }
 
 void MenuCases(int sw, int sh) {
@@ -91,9 +96,14 @@ void MenuInventory(int sw, int sh) {
         Rectangle r{area.x + (i % cols) * 230, area.y + (i / cols) * 110 - game.invScroll, cardW, cardH};
         bool eq = profile.equipped[CATALOG[inv[i].cat].weapon] == i;
         DrawSkinCard(inv[i], r, game.invSel == i, eq);
-        if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && CheckCollisionPointRec(GetMousePosition(), r) &&
-            CheckCollisionPointRec(GetMousePosition(), area))
-            game.invSel = i;
+        if (UiFocused(r)) {
+            DrawRectangleRoundedLinesEx({r.x - 3, r.y - 3, r.width + 6, r.height + 6}, 0.1f, 6, 2, {255, 210, 90, 255});
+            // keep the highlighted card on screen
+            if (r.y < area.y) game.invScroll -= area.y - r.y;
+            if (r.y + r.height > area.y + area.height) game.invScroll += r.y + r.height - (area.y + area.height);
+        }
+        bool visible = r.y + r.height > area.y && r.y < area.y + area.height;
+        if (visible && UiPick(r) && (UiPadMode() || CheckCollisionPointRec(GetMousePosition(), area))) game.invSel = i;
     }
     EndScissorMode();
     if (inv.empty()) DrawText("No skins yet. Win matches for coins and open cases!", 40, 150, 20, GRAY);
@@ -146,6 +156,31 @@ void MenuInventory(int sw, int sh) {
     }
 }
 
+// Both sticks as circles: the shaded ring is the deadzone, the dot is where the stick is right now.
+// With the stick let go, a dot that sits off-centre is drift; raise the deadzone until it stays inside the ring.
+static void DrawStickDrift(int x, int y) {
+    if (!IsGamepadAvailable(0)) {
+        DrawText("Plug in a controller to see your sticks here and check for stick drift.", x, y + 8, 14, GRAY);
+        return;
+    }
+    const float R = 34;
+    for (int side = 0; side < 2; side++) {
+        Vector2 c{x + 40.f + side * 120.f, y + 44.f};
+        Vector2 raw = PadStickRaw(side == 1);
+        float len = sqrtf(raw.x * raw.x + raw.y * raw.y);
+        bool ignored = len <= profile.deadzone;
+        DrawCircleV(c, R, {36, 40, 58, 255});
+        DrawCircleV(c, R * profile.deadzone, {80, 70, 40, 255});
+        DrawCircleLinesV(c, R * profile.deadzone, {255, 200, 60, 200});
+        DrawCircleLinesV(c, R, {90, 100, 140, 255});
+        DrawCircleV({c.x + Clamp(raw.x, -1.f, 1.f) * R, c.y + Clamp(raw.y, -1.f, 1.f) * R}, 5, ignored ? Color{255, 200, 60, 255} : Color{120, 230, 140, 255});
+        DrawText(side ? "RIGHT" : "LEFT", (int)c.x - MeasureText(side ? "RIGHT" : "LEFT", 12) / 2, (int)(c.y + R + 6), 12, LIGHTGRAY);
+        DrawText(TextFormat("%.2f", len), (int)c.x - 12, (int)(c.y - R - 16), 12, ignored ? Color{255, 200, 60, 255} : Color{120, 230, 140, 255});
+    }
+    DrawText("Let go of both sticks. If a dot sits\noutside the yellow ring, that's stick\ndrift: press + until it's inside.\nYellow = ignored, green = counts.",
+             x + 250, y + 12, 14, GRAY);
+}
+
 void MenuSettings(int sw) {
     int x = 60, y = 120;
     DrawText(TextFormat("Mouse sensitivity: %.2f", profile.sens * 1000), x, y, 24, WHITE);
@@ -160,6 +195,12 @@ void MenuSettings(int sw) {
         DrawText("Adaptive bots get tougher when you win and easier when you lose,\nand they learn your habits during each match.",
                  x, y + 34, 14, GRAY);
     y += 80;
+    DrawText(TextFormat("Controller deadzone: %d%%", (int)roundf(profile.deadzone * 100)), x, y, 24, WHITE);
+    if (Button({(float)x + 380, (float)y - 6, 50, 36}, "-")) { profile.deadzone = std::max(0.f, profile.deadzone - 0.05f); SaveProfile(); }
+    if (Button({(float)x + 440, (float)y - 6, 50, 36}, "+")) { profile.deadzone = std::min(0.4f, profile.deadzone + 0.05f); SaveProfile(); }
+    y += 36;
+    DrawStickDrift(x, y);
+    y += 104;
     DrawText(TextFormat("Record: %d wins / %d losses", profile.wins, profile.losses), x, y, 22, LIGHTGRAY);
     y += 60;
     const char* help =
@@ -212,4 +253,17 @@ void MenuSettings(int sw) {
         SaveProfile();
         Toast("Sensitivity coach data cleared");
     }
+}
+
+// Esc / Start in the lobby.
+void MenuLobbyPause(int sw, int sh) {
+    DrawRectangle(0, 0, sw, sh, {0, 0, 0, 170});
+    float cx = sw / 2.f, cy = sh / 2.f;
+    TextC("PAUSED", cx, cy - 170, 50, WHITE);
+    if (Button({cx - 140, cy - 90, 280, 50}, "Resume")) { game.menu = MENU_NONE; DisableCursor(); }
+    if (Button({cx - 140, cy - 30, 280, 50}, "Cases & Inventory")) game.menu = MENU_HUB_CASES;
+    if (Button({cx - 140, cy + 30, 280, 50}, "Multiplayer")) game.menu = MENU_HUB_MP;
+    if (Button({cx - 140, cy + 90, 280, 50}, "Settings")) game.menu = MENU_HUB_SETTINGS;
+    if (Button({cx - 140, cy + 150, 280, 50}, "Quit Game", true, {120, 40, 40, 255})) { SaveProfile(); game.quit = true; }
+    TextC(UiPadMode() ? "A select   B resume" : "ESC to resume", cx, cy + 216, 14, GRAY);
 }

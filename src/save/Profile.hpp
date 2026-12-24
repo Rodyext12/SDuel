@@ -10,6 +10,7 @@ struct Profile {
     std::vector<Skin> inv;
     int equipped[2] = {-1, -1};
     float sens = 0.0025f;
+    float deadzone = 0.15f;  // controller sticks: movement smaller than this is ignored (stick drift)
     int difficulty = 3;  // 0 easy, 1 normal, 2 hard, 3 adaptive
     float botSkill = 0.45f;  // adaptive bot skill, 0..1
     std::string name = "Player";

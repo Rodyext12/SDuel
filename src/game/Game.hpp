@@ -20,6 +20,7 @@ struct Game {
     Screen screen = SCR_LOBBY;
     Menu menu = MENU_NONE;
     bool inputBlocked = false;  // the Steam overlay is open: ignore mouse and keyboard
+    bool quit = false;          // "Quit Game" was pressed
     std::vector<Fighter> f;  // index 0 is always the local player
     std::vector<Tracer> tracers;
     std::vector<FeedItem> feed;

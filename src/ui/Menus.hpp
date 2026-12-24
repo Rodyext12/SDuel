@@ -8,5 +8,6 @@ void DrawHubTabs(int sw);
 void MenuCases(int sw, int sh);
 void MenuInventory(int sw, int sh);
 void MenuSettings(int sw);
+void MenuLobbyPause(int sw, int sh);
 
 #endif

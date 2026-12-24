@@ -6,16 +6,26 @@
 #include "../range/Range.hpp"
 #include "../render/Scene.hpp"
 #include "../save/Profile.hpp"
+#include "../ui/MultiplayerMenu.hpp"
 #include "../ui/Widgets.hpp"
 #include "../world/World.hpp"
 
 void UpdateLobby(float dt) {
     if (game.menu == MENU_ROOM) return;
-    if (game.menu != MENU_NONE) {
-        if (IsKeyPressed(KEY_TAB) || IsKeyPressed(KEY_ESCAPE)) { game.menu = MENU_NONE; DisableCursor(); SaveProfile(); }
+    bool pad = IsGamepadAvailable(0);
+    bool start = pad && IsGamepadButtonPressed(0, GAMEPAD_BUTTON_MIDDLE_RIGHT);
+    bool select = pad && IsGamepadButtonPressed(0, GAMEPAD_BUTTON_MIDDLE_LEFT);
+    if (game.menu == MENU_PAUSE) {  // the lobby's pause menu: Esc, Start or B closes it
+        if (UiBack() || start) { game.menu = MENU_NONE; DisableCursor(); }
         return;
     }
-    if (IsKeyPressed(KEY_TAB) || IsKeyPressed(KEY_ESCAPE)) { game.menu = MENU_HUB_CASES; EnableCursor(); return; }
+    if (game.menu != MENU_NONE) {   // Cases / Inventory / Multiplayer / Settings
+        if (MenuMultiplayerPopupOpen()) return;  // Esc/B closes the popup first
+        if (IsKeyPressed(KEY_TAB) || UiBack() || start || select) { game.menu = MENU_NONE; DisableCursor(); SaveProfile(); }
+        return;
+    }
+    if (IsKeyPressed(KEY_ESCAPE) || start) { game.menu = MENU_PAUSE; EnableCursor(); return; }
+    if (IsKeyPressed(KEY_TAB) || select) { game.menu = MENU_HUB_CASES; EnableCursor(); return; }
     Fighter& me = game.f[0];
     PlayerLook(me);
     PlayerMove(me, dt, false);
@@ -57,7 +67,8 @@ void DrawLobbyHUD(Camera3D& cam, int sw, int sh) {
     TextC("SNIPER DUELS", 120, 18, 28, {255, 200, 60, 255});
     DrawRectangleRounded({(float)sw - 190, 16, 170, 36}, 0.5f, 8, {20, 22, 30, 200});
     TextC(TextFormat("%d COINS", profile.coins), sw - 105.f, 26, 18, GOLD);
-    const char* hint = "WALK ONTO A PAD TO QUEUE     TAB  CASES / INVENTORY / SETTINGS";
+    const char* hint = IsGamepadAvailable(0) ? "WALK ONTO A PAD TO QUEUE     START  PAUSE     SELECT  MENU"
+                                             : "WALK ONTO A PAD TO QUEUE     ESC  PAUSE     TAB  CASES / INVENTORY / SETTINGS";
     float hw = (float)MeasureText(hint, 14) + 40;
     DrawRectangleRounded({sw / 2.f - hw / 2, sh - 52.f, hw, 32}, 0.5f, 8, {20, 22, 30, 190});
     TextC(hint, sw / 2.f, sh - 43.f, 14, WHITE);

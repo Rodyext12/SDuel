@@ -71,7 +71,9 @@ only want to play don't need the SDK: a ready-built copy of the game (the progra
   Equipped skins show on your first-person weapon. You can sell skins for coins.
 - **Trading**: "Trade away" removes the skin and copies a trade code (like `SD1-5-412-1834-55120`).
   Your friend clicks "Import trade code from clipboard" on their copy of the game.
-- **Controls**: keyboard and mouse, plus gamepad (Xbox/PlayStation controllers on PC).
+- **Controls**: keyboard and mouse, plus gamepad (Xbox/PlayStation controllers on PC). For controllers with stick
+  drift, set the **Controller deadzone** under Tab, then Settings (0-40%, default 15%). The Settings tab shows both
+  sticks live: let go of them, and if a dot sits outside the yellow ring, raise the deadzone until it's inside.
 - **Sensitivity Coach**: plays along in the background. Each time you flick your aim onto an enemy, it checks
   whether you turned too far (overshoot) or not far enough (undershoot). After 3 matches it recommends a
   sensitivity under Tab, then Settings, and you can apply it with one click. It keeps refining as you play.
@@ -117,8 +119,9 @@ Open **Tab, then Multiplayer**.
 | Sniper / Knife | 1 / 2, Q or mouse wheel to swap | Y |
 | Reload | R | X |
 | Inspect weapon | F | - |
-| Pause | Esc | Start |
-| Cases, inventory and settings (lobby) | Tab | - |
+| Pause (lobby or match; has Quit Game in the lobby) | Esc | Start |
+| Cases, inventory and settings (lobby) | Tab | Select (Back/View) |
+| Menus: move / press / back / switch tabs | Mouse / click / Esc / click a tab | D-pad or left stick / A / B / LB, RB |
 
 ## Project layout
 Each topic has its own folder under `src/`, with a `.hpp` (what other files can use) and a `.cpp` (how it works).

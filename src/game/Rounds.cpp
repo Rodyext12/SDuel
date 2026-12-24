@@ -72,7 +72,8 @@ static void CheckRoundEnd() {
 
 void UpdateMatch(float dt) {
     bool paused = game.menu == MENU_PAUSE;
-    if (IsKeyPressed(KEY_ESCAPE) || (IsGamepadAvailable(0) && IsGamepadButtonPressed(0, GAMEPAD_BUTTON_MIDDLE_RIGHT))) {
+    bool padB = paused && IsGamepadAvailable(0) && IsGamepadButtonPressed(0, GAMEPAD_BUTTON_RIGHT_FACE_RIGHT);
+    if (IsKeyPressed(KEY_ESCAPE) || padB || (IsGamepadAvailable(0) && IsGamepadButtonPressed(0, GAMEPAD_BUTTON_MIDDLE_RIGHT))) {
         if (game.phase != PH_MATCH_END) {
             game.menu = paused ? MENU_NONE : MENU_PAUSE;
             if (game.menu == MENU_PAUSE) EnableCursor(); else DisableCursor();

@@ -1,4 +1,5 @@
 #include "Coach.hpp"
+#include "PlayerInput.hpp"
 #include "../core/Utils.hpp"
 #include "Combat.hpp"
 #include "Game.hpp"
@@ -12,8 +13,8 @@ void CoachUpdate(const Fighter& me, float dt) {
     float dyaw = WrapAngle(me.yaw - c.prevYaw), dpitch = me.pitch - c.prevPitch;
     c.prevYaw = me.yaw;
     c.prevPitch = me.pitch;
-    bool padLook = IsGamepadAvailable(0) && (fabsf(GetGamepadAxisMovement(0, GAMEPAD_AXIS_RIGHT_X)) > 0.15f ||
-                                             fabsf(GetGamepadAxisMovement(0, GAMEPAD_AXIS_RIGHT_Y)) > 0.15f);
+    Vector2 stick = PadStick(true);  // aiming with the stick isn't a mouse flick, so the coach ignores it
+    bool padLook = stick.x != 0 || stick.y != 0;
     if (dt <= 0 || game.phase != PH_LIVE || padLook) { c.flicking = false; c.restYaw = me.yaw; c.restPitch = me.pitch; return; }
     float speed = sqrtf(dyaw * dyaw + dpitch * dpitch) / dt;  // radians per second
     if (!c.flicking) {

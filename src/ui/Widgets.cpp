@@ -29,16 +29,104 @@ void DrawSkinPreview(const Skin* s, int weapon, Rectangle r) {
         }
 }
 
+// --- Controller support for menus ---
+static std::vector<Rectangle> uiLast, uiNow;  // clickable areas drawn last frame / this frame
+static Rectangle uiFocus{};
+static bool uiHasFocus = false, uiPad = false, uiActivate = false, uiCursorWasHidden = false;
+static int uiStickDir = -1;
+static float uiRepeatT = 0;
+
+static Vector2 Center(Rectangle r) { return {r.x + r.width / 2, r.y + r.height / 2}; }
+static bool SameRect(Rectangle a, Rectangle b) { return fabsf(a.x - b.x) < 1 && fabsf(a.y - b.y) < 1 && fabsf(a.width - b.width) < 1; }
+static bool PadPressed(int b) { return IsGamepadAvailable(0) && IsGamepadButtonPressed(0, b); }
+
+// The nearest clickable area in a direction (0 up, 1 down, 2 left, 3 right).
+static bool UiStep(int dir) {
+    Vector2 c = Center(uiFocus);
+    float best = 1e9f;
+    int pick = -1;
+    for (int i = 0; i < (int)uiLast.size(); i++) {
+        if (SameRect(uiLast[i], uiFocus)) continue;
+        Vector2 o = Center(uiLast[i]);
+        float dx = o.x - c.x, dy = o.y - c.y;
+        float along = dir == 0 ? -dy : dir == 1 ? dy : dir == 2 ? -dx : dx;
+        float side = (dir < 2) ? fabsf(dx) : fabsf(dy);
+        if (along <= 4) continue;           // not in that direction
+        float score = along + side * 2.5f;  // prefer things straight ahead over things off to the side
+        if (score < best) { best = score; pick = i; }
+    }
+    if (pick < 0) return false;
+    uiFocus = uiLast[pick];
+    return true;
+}
+
+void UiBeginFrame() {
+    uiLast = uiNow;
+    uiNow.clear();
+    uiActivate = false;
+    // Which input was used last?
+    bool cursorHidden = IsCursorHidden();
+    Vector2 md = GetMouseDelta();
+    if (!cursorHidden && cursorHidden == uiCursorWasHidden && (fabsf(md.x) + fabsf(md.y) > 3 || IsMouseButtonPressed(MOUSE_BUTTON_LEFT))) uiPad = false;
+    uiCursorWasHidden = cursorHidden;
+    if (!IsGamepadAvailable(0)) { uiPad = false; return; }
+
+    int dir = -1;
+    if (PadPressed(GAMEPAD_BUTTON_LEFT_FACE_UP)) dir = 0;
+    else if (PadPressed(GAMEPAD_BUTTON_LEFT_FACE_DOWN)) dir = 1;
+    else if (PadPressed(GAMEPAD_BUTTON_LEFT_FACE_LEFT)) dir = 2;
+    else if (PadPressed(GAMEPAD_BUTTON_LEFT_FACE_RIGHT)) dir = 3;
+    // Left stick: one step when pushed, then repeats while held.
+    float sx = GetGamepadAxisMovement(0, GAMEPAD_AXIS_LEFT_X), sy = GetGamepadAxisMovement(0, GAMEPAD_AXIS_LEFT_Y);
+    int sdir = fabsf(sx) < 0.6f && fabsf(sy) < 0.6f ? -1 : fabsf(sy) > fabsf(sx) ? (sy < 0 ? 0 : 1) : (sx < 0 ? 2 : 3);
+    uiRepeatT -= GetFrameTime();
+    if (sdir < 0) uiStickDir = -1;
+    else if (sdir != uiStickDir) { dir = sdir; uiStickDir = sdir; uiRepeatT = 0.35f; }
+    else if (uiRepeatT <= 0) { dir = sdir; uiRepeatT = 0.12f; }
+
+    bool any = dir >= 0 || PadPressed(GAMEPAD_BUTTON_RIGHT_FACE_DOWN) || PadPressed(GAMEPAD_BUTTON_RIGHT_FACE_RIGHT) ||
+               PadPressed(GAMEPAD_BUTTON_MIDDLE_RIGHT) || PadPressed(GAMEPAD_BUTTON_LEFT_TRIGGER_1) || PadPressed(GAMEPAD_BUTTON_RIGHT_TRIGGER_1);
+    if (any) uiPad = true;
+    if (!uiPad || uiLast.empty()) return;
+
+    // Keep the highlight on something that's actually on screen. Start on the first thing below the tab bar.
+    bool found = false;
+    for (auto& r : uiLast) if (SameRect(r, uiFocus)) found = true;
+    if (!uiHasFocus || !found) {
+        uiFocus = uiLast[0];
+        for (auto& r : uiLast) if (r.y > 80) { uiFocus = r; break; }
+        uiHasFocus = true;
+        if (dir >= 0) dir = -1;  // the first press just shows where you are
+    }
+    if (dir >= 0) UiStep(dir);
+    uiActivate = PadPressed(GAMEPAD_BUTTON_RIGHT_FACE_DOWN);
+}
+
+bool UiPadMode() { return uiPad; }
+bool UiBack() { return IsKeyPressed(KEY_ESCAPE) || PadPressed(GAMEPAD_BUTTON_RIGHT_FACE_RIGHT); }
+bool UiTabLeft() { return PadPressed(GAMEPAD_BUTTON_LEFT_TRIGGER_1); }
+bool UiTabRight() { return PadPressed(GAMEPAD_BUTTON_RIGHT_TRIGGER_1); }
+bool UiFocused(Rectangle r) { return uiPad && uiHasFocus && SameRect(r, uiFocus); }
+
+bool UiPick(Rectangle r) {
+    uiNow.push_back(r);
+    bool mouse = !uiPad && CheckCollisionPointRec(GetMousePosition(), r) && IsMouseButtonPressed(MOUSE_BUTTON_LEFT);
+    return mouse || (UiFocused(r) && uiActivate);
+}
+
 bool Button(Rectangle r, const char* text, bool enabled, Color base) {
     Vector2 m = GetMousePosition();
-    bool hover = enabled && CheckCollisionPointRec(m, r);
+    if (enabled) uiNow.push_back(r);
+    bool focused = enabled && UiFocused(r);
+    bool hover = enabled && ((!uiPad && CheckCollisionPointRec(m, r)) || focused);
     Color c = !enabled ? Color{40, 40, 45, 255} : hover ? Shade(base, 1.4f) : base;
     DrawRectangleRounded(r, 0.25f, 6, c);
     DrawRectangleRoundedLinesEx(r, 0.25f, 6, 2, hover ? WHITE : Shade(base, 1.8f));
     int fs = 20;
     int tw = MeasureText(text, fs);
     DrawText(text, (int)(r.x + (r.width - tw) / 2), (int)(r.y + (r.height - fs) / 2), fs, enabled ? WHITE : GRAY);
-    return hover && IsMouseButtonPressed(MOUSE_BUTTON_LEFT);
+    if (focused) DrawRectangleRoundedLinesEx({r.x - 3, r.y - 3, r.width + 6, r.height + 6}, 0.25f, 6, 2, {255, 210, 90, 255});
+    return (enabled && !uiPad && CheckCollisionPointRec(m, r) && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) || (focused && uiActivate);
 }
 
 void DrawTextCentered(const char* t, int cx, int y, int fs, Color c) {

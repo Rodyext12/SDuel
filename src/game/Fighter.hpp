@@ -7,6 +7,9 @@
 
 static const float RADIUS = 0.4f, GRAVITY = 20.f, JUMP_V = 7.2f, MOVE_SPEED = 7.5f;
 static const float EYE_STAND = 1.6f, EYE_CROUCH = 1.2f, EYE_SLIDE = 0.85f, SLIDE_TIME = 0.85f;
+// How fast a slide and a jump can turn toward where you're aiming (radians per second), and how fast
+// you speed up in the air when you're slower than walking speed.
+static const float SLIDE_TURN = 7.f, AIR_TURN = 4.5f, AIR_ACCEL = 9.f;
 static const int MAG_SIZE = 5;
 static const float BOLT_TIME = 1.1f, RELOAD_TIME = 2.2f, SCOPE_TIME = 0.14f;
 

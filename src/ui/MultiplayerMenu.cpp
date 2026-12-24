@@ -13,6 +13,8 @@ static bool mpBotPopup = false;
 
 static bool mpFriendsOnly = false;
 
+bool MenuMultiplayerPopupOpen() { return mpBotPopup; }
+
 void MenuMultiplayer(int sw, int sh) {
     const int perTeams[] = {1, 2, 3, 4, 12, 6};
     const char* labels[] = {"1V1", "2V2", "3V3", "4V4", "12V12", "FFA"};
@@ -28,7 +30,7 @@ void MenuMultiplayer(int sw, int sh) {
         if (Button({box.x + 290, box.y + 100, 240, 90}, "PLAYERS ONLY", true, {40, 70, 130, 255})) { mpBotPopup = false; NetHost(perTeams[mpMode], ffa, false, mpFriendsOnly); }
         DrawText("Bots join empty slots so the\nmatch can start right away.", (int)box.x + 36, (int)box.y + 198, 13, GRAY);
         DrawText("Only real players. Needs at\nleast 2 people to start.", (int)box.x + 296, (int)box.y + 198, 13, GRAY);
-        if (IsKeyPressed(KEY_ESCAPE)) mpBotPopup = false;
+        if (UiBack()) mpBotPopup = false;
         return;
     }
     float x = 60, y = 96;

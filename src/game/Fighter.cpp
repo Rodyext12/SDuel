@@ -1,4 +1,5 @@
 #include "Fighter.hpp"
+#include "../core/Utils.hpp"
 #include "../world/World.hpp"
 
 Vector3 Forward(float yaw, float pitch) { return {cosf(pitch) * sinf(yaw), sinf(pitch), cosf(pitch) * cosf(yaw)}; }
@@ -25,6 +26,16 @@ Vector3 HeadPos(const Fighter& p) {
     return {p.pos.x + f.x * sinf(l) * 0.8f, p.pos.y + p.eyeH, p.pos.z + f.z * sinf(l) * 0.8f};
 }
 
+// Turn a flat direction toward another one, by at most maxAngle radians. Keeps the length.
+static Vector3 TurnToward(Vector3 v, Vector3 target, float maxAngle) {
+    float len = sqrtf(v.x * v.x + v.z * v.z), tl = sqrtf(target.x * target.x + target.z * target.z);
+    if (len < 1e-4f || tl < 1e-4f) return v;
+    float a = atan2f(v.x, v.z), b = atan2f(target.x, target.z);
+    float d = WrapAngle(b - a);
+    a += Clamp(d, -maxAngle, maxAngle);
+    return {sinf(a) * len, v.y, cosf(a) * len};
+}
+
 void MoveFighter(Fighter& f, Vector3 wish, bool jump, bool crouch, float dt) {
     bool wasGrounded = f.grounded;
     float horiz = sqrtf(f.vel.x * f.vel.x + f.vel.z * f.vel.z);
@@ -32,7 +43,8 @@ void MoveFighter(Fighter& f, Vector3 wish, bool jump, bool crouch, float dt) {
     auto startSlide = [&]() {
         f.sliding = true;
         f.slideT = SLIDE_TIME;
-        f.slideDir = horiz > 0.1f ? Vector3{f.vel.x / horiz, 0, f.vel.z / horiz} : FlatForward(f.yaw);
+        // Slide the way you're aiming: W slides where you look, A/D slide sideways.
+        f.slideDir = Vector3Length(wish) > 0.1f ? Vector3Normalize(wish) : FlatForward(f.yaw);
         f.slideSpeed = Clamp(horiz + 5.f, 11.5f, 14.5f);
     };
     // Slide: press crouch while moving fast on the ground.
@@ -43,20 +55,22 @@ void MoveFighter(Fighter& f, Vector3 wish, bool jump, bool crouch, float dt) {
                   (crouch && !f.sliding ? 0.5f : 1.f);
     if (f.sliding) {
         f.slideT -= dt;
-        if (Vector3Length(wish) > 0.1f)  // a little steering
-            f.slideDir = Vector3Normalize(Vector3Lerp(f.slideDir, wish, Clamp(1.8f * dt, 0, 1)));
+        // Steer with the mouse: the slide turns toward where you're aiming (or where you look, with no keys held).
+        Vector3 aim = Vector3Length(wish) > 0.1f ? wish : FlatForward(f.yaw);
+        f.slideDir = Vector3Normalize(TurnToward(f.slideDir, aim, SLIDE_TURN * dt));
         float p = 1.f - f.slideT / SLIDE_TIME;
         float sp = Lerp(f.slideSpeed, 4.f, p * p);
         if (f.grounded) { f.vel.x = f.slideDir.x * sp; f.vel.z = f.slideDir.z * sp; }
         bool released = !crouch && (SLIDE_TIME - f.slideT) > 0.2f;
         if (f.slideT <= 0 || released || jump) { f.sliding = false; f.slideCd = 0.45f; }
     } else if (!f.grounded && horiz > speed) {
-        // Keep momentum in the air (slide-hops), with some steering.
-        float drag = 1.f - 0.7f * dt;
-        f.vel.x = f.vel.x * drag + wish.x * speed * 1.5f * dt;
-        f.vel.z = f.vel.z * drag + wish.z * speed * 1.5f * dt;
+        // Fast in the air (after a slide-hop): keep the speed, but turn toward where you're aiming.
+        float drag = 1.f - 0.35f * dt;
+        Vector3 v = TurnToward({f.vel.x, 0, f.vel.z}, wish, AIR_TURN * dt);
+        f.vel.x = v.x * drag;
+        f.vel.z = v.z * drag;
     } else {
-        float accel = f.grounded ? 14.f : 4.f;
+        float accel = f.grounded ? 14.f : AIR_ACCEL;
         Vector3 target = Vector3Scale(wish, speed);
         f.vel.x += (target.x - f.vel.x) * Clamp(accel * dt, 0, 1);
         f.vel.z += (target.z - f.vel.z) * Clamp(accel * dt, 0, 1);

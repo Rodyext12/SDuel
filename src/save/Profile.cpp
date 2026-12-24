@@ -13,6 +13,7 @@ void SaveProfile() {
     for (float v : profile.sensSamples) f << v << " ";
     f << "\n";
     f << "adapt " << profile.botSkill << "\n";
+    f << "deadzone " << profile.deadzone << "\n";
     f << "name " << (profile.name.empty() ? "Player" : profile.name) << "\n";
 }
 
@@ -35,7 +36,12 @@ void LoadProfile() {
             p.sensSamples.push_back(v);
         }
     if (f >> tag && tag == "adapt") f >> p.botSkill;
-    if (f >> tag && tag == "name") f >> p.name;
+    // Settings added later are optional "tag value" lines, so older save files still load.
+    while (f >> tag) {
+        if (tag == "deadzone") f >> p.deadzone;
+        else if (tag == "name") { f >> p.name; break; }  // the name is always last
+    }
+    p.deadzone = Clamp(p.deadzone, 0.f, 0.4f);
     p.botSkill = Clamp(p.botSkill, 0.05f, 0.95f);
     if (p.difficulty < 0 || p.difficulty > 3) p.difficulty = 3;
     for (int w = 0; w < 2; w++)
