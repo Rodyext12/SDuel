@@ -37,8 +37,13 @@ if(NOT EXISTS "${STEAMWORKS_DIR}/public/steam/steam_api.h")
   endif()
 endif()
 if(NOT EXISTS "${STEAMWORKS_DIR}/public/steam/steam_api.h")
-  message(FATAL_ERROR "Steamworks SDK not found. Download it from partner.steamgames.com and unzip it so that "
-                      "steamworks_sdk/sdk/public/steam/steam_api.h exists next to CMakeLists.txt.")
+  message(FATAL_ERROR
+    "\nSteamworks SDK not found (it isn't in the repo; everyone downloads their own copy, it's free).\n"
+    "  1. Sign in at https://partner.steamgames.com and download the Steamworks SDK zip.\n"
+    "  2. Put the zip in ${CMAKE_SOURCE_DIR}\n"
+    "     (or unzip it so that ${STEAMWORKS_DIR}/public/steam/steam_api.h exists).\n"
+    "  3. Run cmake again.\n"
+    "See \"Before you build\" in README.md.\n")
 endif()
 
 set(_steam_bin "${STEAMWORKS_DIR}/redistributable_bin")
@@ -78,6 +83,7 @@ add_executable(SniperDuels
   src/lobby/Lobby.cpp
   src/net/Client.cpp
   src/net/Host.cpp
+  src/net/Interp.cpp
   src/net/Multiplayer.cpp
   src/net/net_transport.cpp
   src/range/Range.cpp
@@ -91,8 +97,8 @@ add_executable(SniperDuels
   src/ui/MultiplayerMenu.cpp
   src/ui/Widgets.cpp
   src/world/World.cpp)
-# Every file includes its headers relative to src/, e.g. #include "game/Bots.hpp"
-target_include_directories(SniperDuels PRIVATE src)
+# The game's own files include each other by path relative to themselves (e.g. "../net/Client.hpp"),
+# so they need no include folder. Only the libraries do:
 target_include_directories(SniperDuels PRIVATE "${STEAMWORKS_DIR}/public")
 target_link_libraries(SniperDuels PRIVATE raylib "${STEAM_LIB}")
 if(WIN32)

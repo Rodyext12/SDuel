@@ -1,8 +1,8 @@
-#include "game/Game.hpp"
-#include "core/Utils.hpp"
-#include "net/Host.hpp"
-#include "render/ViewModel.hpp"
-#include "world/World.hpp"
+#include "Game.hpp"
+#include "../core/Utils.hpp"
+#include "../net/Host.hpp"
+#include "../render/ViewModel.hpp"
+#include "../world/World.hpp"
 
 Game game;
 

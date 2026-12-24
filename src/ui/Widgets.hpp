@@ -2,8 +2,8 @@
 #ifndef SD_UI_WIDGETS_HPP
 #define SD_UI_WIDGETS_HPP
 
-#include "core/types.hpp"
-#include "skins/Skins.hpp"
+#include "../core/types.hpp"
+#include "../skins/Skins.hpp"
 
 extern int tbFocus;
 

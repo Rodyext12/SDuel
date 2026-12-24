@@ -2,7 +2,7 @@
 #ifndef SD_WORLD_WORLD_HPP
 #define SD_WORLD_WORLD_HPP
 
-#include "core/types.hpp"
+#include "../core/types.hpp"
 
 enum Mat { MAT_WALL, MAT_DARK, MAT_BAND, MAT_FLOOR, MAT_LOCKER, MAT_TRIM, MAT_LAMP, MAT_COUNT };
 

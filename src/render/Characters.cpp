@@ -1,8 +1,8 @@
-#include "render/Characters.hpp"
-#include "core/Utils.hpp"
-#include "game/Game.hpp"
-#include "skins/Skins.hpp"
-#include "world/World.hpp"
+#include "Characters.hpp"
+#include "../core/Utils.hpp"
+#include "../game/Game.hpp"
+#include "../skins/Skins.hpp"
+#include "../world/World.hpp"
 
 static void DrawBlock(Vector3 c, Vector3 s, Color col) {
     DrawCubeS(c, s.x, s.y, s.z, col);

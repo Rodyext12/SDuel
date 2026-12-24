@@ -2,8 +2,8 @@
 #ifndef SD_RENDER_VIEWMODEL_HPP
 #define SD_RENDER_VIEWMODEL_HPP
 
-#include "core/types.hpp"
-#include "game/Fighter.hpp"
+#include "../core/types.hpp"
+#include "../game/Fighter.hpp"
 
 // First-person animation state for the local player.
 struct ViewAnim {

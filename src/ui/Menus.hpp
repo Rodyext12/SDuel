@@ -2,7 +2,7 @@
 #ifndef SD_UI_MENUS_HPP
 #define SD_UI_MENUS_HPP
 
-#include "core/types.hpp"
+#include "../core/types.hpp"
 
 void DrawHubTabs(int sw);
 void MenuCases(int sw, int sh);

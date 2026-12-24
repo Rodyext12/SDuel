@@ -2,8 +2,8 @@
 #ifndef SD_NET_HOST_HPP
 #define SD_NET_HOST_HPP
 
-#include "core/types.hpp"
-#include "net/net_transport.hpp"
+#include "../core/types.hpp"
+#include "net_transport.hpp"
 
 void NetHost(int perTeam, bool ffa, bool bots, bool friendsOnly);
 void NetOnSpawnRound();

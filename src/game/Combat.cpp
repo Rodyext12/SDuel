@@ -1,13 +1,13 @@
-#include "game/Combat.hpp"
-#include "core/Utils.hpp"
-#include "game/Game.hpp"
-#include "net/Client.hpp"
-#include "net/Host.hpp"
-#include "net/Multiplayer.hpp"
-#include "range/Range.hpp"
-#include "render/ViewModel.hpp"
-#include "skins/Skins.hpp"
-#include "world/World.hpp"
+#include "Combat.hpp"
+#include "../core/Utils.hpp"
+#include "Game.hpp"
+#include "../net/Client.hpp"
+#include "../net/Host.hpp"
+#include "../net/Multiplayer.hpp"
+#include "../range/Range.hpp"
+#include "../render/ViewModel.hpp"
+#include "../skins/Skins.hpp"
+#include "../world/World.hpp"
 
 struct Hit { int who = -1; bool head = false; float dist = 1e9f; Vector3 point{}; };
 

@@ -1,4 +1,4 @@
-#include "net/net_transport.hpp"
+#include "net_transport.hpp"
 
 #include <steam/steam_api_flat.h>
 
@@ -62,6 +62,7 @@ static uint64 lobby = 0;
 static bool hosting = false, joined = false;
 static std::vector<Event> pending;
 static uint64_t joinRequest = 0;
+static bool overlayOpen = false;
 
 // Host side
 static int hostState = HOST_IDLE;
@@ -78,6 +79,10 @@ static uint64 host = 0;
 static bool searching = false;
 static std::vector<uint64> publicLobbies;
 static std::map<uint64, uint64> friendLobbies;  // lobby -> the friend in it
+// Checking every friend at once can take a while with a big friends list (each check asks the Steam
+// client), so the check is spread over several frames.
+static std::map<uint64, uint64> friendScanFound;
+static int friendScanNext = -1, friendScanCount = 0;
 
 // The async calls we're waiting on. Steam answers them through SteamAPICallCompleted_t.
 static SteamAPICall_t createCall = 0, enterCall = 0, listCall = 0;
@@ -199,6 +204,11 @@ static void OnEvent(int id, const uint8* data, int size) {
         case SteamAPICallCompleted_t::k_iCallback: {
             SteamAPICallCompleted_t c; memcpy(&c, data, std::min((int)sizeof c, size));
             OnCallCompleted(c);
+        } break;
+
+        case GameOverlayActivated_t::k_iCallback: {
+            GameOverlayActivated_t r; memcpy(&r, data, std::min((int)sizeof r, size));
+            overlayOpen = r.m_bActive != 0;
         } break;
 
         // A friend clicked "Join Game" on us in Steam, or we accepted an invite.
@@ -328,17 +338,29 @@ void RefreshLobbies() {
         listCall = SteamAPI_ISteamMatchmaking_RequestLobbyList(MM);
         searching = listCall != k_uAPICallInvalid;
     }
-    // Friends' games, including friends-only ones that the public search doesn't return.
-    friendLobbies.clear();
-    int n = SteamAPI_ISteamFriends_GetFriendCount(FR, k_EFriendFlagImmediate);
-    for (int i = 0; i < n; i++) {
-        uint64 f = SteamAPI_ISteamFriends_GetFriendByIndex(FR, i, k_EFriendFlagImmediate);
+    // Friends' games, including friends-only ones that the public search doesn't return. Poll() works
+    // through the friends list a few at a time.
+    if (friendScanNext < 0) {
+        friendScanNext = 0;
+        friendScanCount = SteamAPI_ISteamFriends_GetFriendCount(FR, k_EFriendFlagImmediate);
+        friendScanFound.clear();
+    }
+}
+
+static void ScanSomeFriends() {
+    if (friendScanNext < 0) return;
+    for (int k = 0; k < 16 && friendScanNext < friendScanCount; k++, friendScanNext++) {
+        uint64 f = SteamAPI_ISteamFriends_GetFriendByIndex(FR, friendScanNext, k_EFriendFlagImmediate);
         FriendGameInfo_t g;
         if (!SteamAPI_ISteamFriends_GetFriendGamePlayed(FR, f, &g)) continue;
         if (g.m_gameID.AppID() != TEST_APP_ID || !g.m_steamIDLobby.IsValid()) continue;
         uint64 l = g.m_steamIDLobby.ConvertToUint64();
-        friendLobbies[l] = f;
+        friendScanFound[l] = f;
         SteamAPI_ISteamMatchmaking_RequestLobbyData(MM, l);  // the answer fills in GetLobbyData below
+    }
+    if (friendScanNext >= friendScanCount) {
+        friendLobbies = friendScanFound;
+        friendScanNext = -1;
     }
 }
 
@@ -377,6 +399,8 @@ void Lobbies(std::vector<Found>& out) {
     }
 }
 
+bool OverlayActive() { return steamOk && overlayOpen; }
+
 uint64_t TakeJoinRequest() {
     uint64_t id = joinRequest;
     joinRequest = 0;
@@ -386,6 +410,7 @@ uint64_t TakeJoinRequest() {
 void Poll(std::vector<Event>& out) {
     if (!steamOk) return;
     RunSteamEvents();
+    ScanSomeFriends();
 
     // A client also notices the host leaving if lobby ownership moves to someone else.
     if (!hosting && joined && SteamAPI_ISteamMatchmaking_GetLobbyOwner(MM, lobby) != host) Drop(REASON_HOST_LEFT);

@@ -1,5 +1,5 @@
-#include "game/Fighter.hpp"
-#include "world/World.hpp"
+#include "Fighter.hpp"
+#include "../world/World.hpp"
 
 Vector3 Forward(float yaw, float pitch) { return {cosf(pitch) * sinf(yaw), sinf(pitch), cosf(pitch) * cosf(yaw)}; }
 

@@ -2,7 +2,7 @@
 #ifndef SD_SKINS_SKINS_HPP
 #define SD_SKINS_SKINS_HPP
 
-#include "core/types.hpp"
+#include "../core/types.hpp"
 
 enum Rarity { COMMON, RARE, EPIC, LEGENDARY };
 

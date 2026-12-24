@@ -64,6 +64,9 @@ void Lobbies(std::vector<Found>& out);
 // A lobby the player picked from Steam itself (friend's "Join Game", or accepting an invite).
 uint64_t TakeJoinRequest();
 
+// True while the Steam overlay (Shift+Tab, or the invite window) is open.
+bool OverlayActive();
+
 void Poll(std::vector<Event>& out);  // call every frame
 void Send(int peer, const std::vector<uint8_t>& d, bool reliable);
 void Kick(int peer);

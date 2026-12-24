@@ -2,8 +2,8 @@
 #ifndef SD_GAME_COMBAT_HPP
 #define SD_GAME_COMBAT_HPP
 
-#include "core/types.hpp"
-#include "game/Fighter.hpp"
+#include "../core/types.hpp"
+#include "Fighter.hpp"
 
 bool CanSee(const Fighter& a, const Fighter& b);
 void Damage(int victim, int attacker, float dmg, bool head, const char* how);

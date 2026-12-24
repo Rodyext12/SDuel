@@ -2,6 +2,43 @@
 
 A fast first-person sniper and knife duel game inspired by Sniper Duels.
 
+## Before you build: get the Steamworks SDK
+Online play uses Steam, so the game needs Valve's **Steamworks SDK** to build. It is **not included in this repo**:
+Valve's license only lets the SDK's `redistributable_bin` files be shared, so everyone who builds the game downloads
+their own copy. It's free.
+
+1. Go to **https://partner.steamgames.com**, sign in with your normal Steam account, and accept the
+   **Steamworks SDK Access Agreement** (no payment needed).
+2. Download the latest **Steamworks SDK** zip (named like `steamworks_sdk_165.zip`).
+3. Put it in the game folder, in one of these two ways:
+   - **Easiest**: drop the zip itself into the game folder (next to `CMakeLists.txt`) or the folder just above it.
+     CMake unzips it into `steamworks_sdk/` the first time you build.
+   - **Or unzip it yourself** into a folder called `steamworks_sdk` inside the game folder. When it's right,
+     this file exists:
+     ```
+     <game folder>/steamworks_sdk/sdk/public/steam/steam_api.h
+     ```
+
+Where the files end up:
+```
+SDuel/                         <- the game folder (this repo)
+├── CMakeLists.txt
+├── src/
+└── steamworks_sdk/            <- you add this (it's in .gitignore, so it never gets uploaded)
+    └── sdk/
+        ├── public/steam/      <- headers the game compiles against
+        └── redistributable_bin/   <- steam_api64.dll (Windows) and linux64/libsteam_api.so (Linux)
+```
+
+Moving an unzipped SDK into place:
+- **Windows**: in File Explorer, move the unzipped `steamworks_sdk_165` folder into the game folder and rename it to
+  `steamworks_sdk`.
+- **Linux**: `mv ~/Downloads/steamworks_sdk_165 ~/path/to/SDuel/steamworks_sdk`
+
+If CMake says **"Steamworks SDK not found"**, the SDK isn't in one of those places (check the path above). Players who
+only want to play don't need the SDK: a ready-built copy of the game (the program plus `steam_api64.dll` or
+`libsteam_api.so`, plus `steam_appid.txt`) is enough.
+
 ## Features
 - **Two map themes** on a compact 30 x 44 m arena, switching every round. **Sunset Yard** has sandstone panels, teal
   shipping crates, amber hazard stripes and a dusk sky. **Frost Port** has steel-blue panels, rust crates, red-white
@@ -58,6 +95,10 @@ Open **Tab, then Multiplayer**.
 - **Join a game**: the **Open games** list shows your friends' games first (marked FRIEND), then public games
   from anyone. It refreshes every few seconds.
 - No router setup: when two players can't connect directly, Steam sends the traffic through its relay servers.
+- **Smooth movement**: other players are drawn 0.1 s in the past, blended between the positions they sent, so they move
+  smoothly even when packets arrive unevenly or a few get lost.
+- **Pausing online**: Esc (or the Steam overlay, Shift+Tab) opens the pause menu, but the match keeps going for
+  everyone else. Only your own controls stop.
 - **Security**: Steam encrypts every packet, and every player is a signed-in Steam account. The host only accepts
   packets from players in its Steam lobby. The host also checks what players send: no moving during the countdown,
   no teleporting, no shooting faster than the rifle allows.
@@ -96,16 +137,13 @@ Each topic has its own folder under `src/`, with a `.hpp` (what other files can 
 | `lobby/` | The lobby and duel pads |
 | `net/` | `Multiplayer` (shared), `Host`, `Client`, and `net_transport` (Steam lobbies and Steam networking, using Steam's plain C API so any compiler works) |
 
-Files include each other relative to `src/`, for example `#include "game/Bots.hpp"`. Anything only used inside one
-`.cpp` stays `static` in that file; anything shared is declared in its header.
+Files include each other by their path relative to the file doing the including, so you can always see where a header
+lives: in `src/game/Rounds.cpp`, `#include "Bots.hpp"` is in the same folder and `#include "../net/Client.hpp"` is in
+`src/net/`. Anything only used inside one `.cpp` stays `static` in that file; anything shared is declared in its header.
 
 ## Build
-You need a C++17 compiler, CMake 3.18 or newer, git, and the **Steamworks SDK**. raylib downloads automatically.
-
-The Steamworks SDK can't be downloaded automatically (Valve's license). Get it from partner.steamgames.com (sign in
-with your Steam account and accept the SDK agreement; it's free), then either:
-- leave `steamworks_sdk_XXX.zip` in this folder or the folder above it, and CMake unzips it into `steamworks_sdk/`, or
-- unzip it yourself so `steamworks_sdk/sdk/public/steam/steam_api.h` exists.
+You need a C++17 compiler, CMake 3.18 or newer, git, and the **Steamworks SDK** in place (see
+"Before you build" at the top). raylib downloads automatically.
 
 ```bash
 cmake -S . -B build

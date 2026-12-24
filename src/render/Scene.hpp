@@ -2,7 +2,7 @@
 #ifndef SD_RENDER_SCENE_HPP
 #define SD_RENDER_SCENE_HPP
 
-#include "core/types.hpp"
+#include "../core/types.hpp"
 
 void DrawWorld();
 void DrawScene(const Camera3D& cam, bool skipLocal);

@@ -1,8 +1,8 @@
-#include "render/ViewModel.hpp"
-#include "core/Utils.hpp"
-#include "save/Profile.hpp"
-#include "skins/Skins.hpp"
-#include "world/World.hpp"
+#include "ViewModel.hpp"
+#include "../core/Utils.hpp"
+#include "../save/Profile.hpp"
+#include "../skins/Skins.hpp"
+#include "../world/World.hpp"
 
 // raylib has no "clear only the depth buffer" call, so we borrow glClear for that one job:
 // wiping depth right before the gun is drawn keeps it from poking through walls.

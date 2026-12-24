@@ -1,9 +1,9 @@
-#include "net/Multiplayer.hpp"
-#include "net/net_transport.hpp"
-#include "game/Game.hpp"
-#include "net/Client.hpp"
-#include "net/Host.hpp"
-#include "save/Profile.hpp"
+#include "Multiplayer.hpp"
+#include "net_transport.hpp"
+#include "../game/Game.hpp"
+#include "Client.hpp"
+#include "Host.hpp"
+#include "../save/Profile.hpp"
 
 // One player hosts inside their own game (their game runs the rounds and the bots).
 // Everyone else joins their Steam lobby and talks to them through Steam. Each player moves their own character and reports their
@@ -122,6 +122,7 @@ void NetUpdate(float dt) {
             net.sendT = 0;
             Wr w(C_STATE);
             w.u32(net.lastSpawnId);
+            w.f32(net.clock);  // our clock, so the host can space our moves out evenly
             PackFighter(w, game.f[0]);
             transport::Send(0, w.b, false);
         }

@@ -1,12 +1,13 @@
-#include "game/PlayerInput.hpp"
-#include "core/Utils.hpp"
-#include "game/Combat.hpp"
-#include "game/Game.hpp"
-#include "render/ViewModel.hpp"
-#include "save/Profile.hpp"
-#include "skins/Skins.hpp"
+#include "PlayerInput.hpp"
+#include "../core/Utils.hpp"
+#include "Combat.hpp"
+#include "Game.hpp"
+#include "../render/ViewModel.hpp"
+#include "../save/Profile.hpp"
+#include "../skins/Skins.hpp"
 
 void PlayerLook(Fighter& p) {
+    if (game.inputBlocked) return;
     float zoom = game.screen == SCR_LOBBY ? 1.f : (p.weapon == W_SNIPER ? Lerp(view.fov / 78.f, 0.27f, Smooth(p.scopeT)) : view.fov / 78.f);
     Vector2 md = GetMouseDelta();
     p.yaw -= md.x * profile.sens * zoom;
@@ -35,11 +36,12 @@ void PlayerMove(Fighter& p, float dt, bool frozen) {
         crouch = crouch || IsGamepadButtonDown(0, GAMEPAD_BUTTON_RIGHT_FACE_RIGHT);
     }
     if (Vector3Length(wish) > 1) wish = Vector3Normalize(wish);
-    if (frozen) { wish = {0, 0, 0}; jump = false; crouch = false; }
+    if (frozen || game.inputBlocked) { wish = {0, 0, 0}; jump = false; crouch = false; }
     MoveFighter(p, wish, jump, crouch, dt);
 }
 
 void PlayerCombat(Fighter& p, bool frozen) {
+    if (game.inputBlocked) { p.wantScope = false; return; }
     bool pad = IsGamepadAvailable(0);
     if (IsKeyPressed(KEY_ONE)) SwapWeapon(p, W_SNIPER);
     if (IsKeyPressed(KEY_TWO)) SwapWeapon(p, W_KNIFE);

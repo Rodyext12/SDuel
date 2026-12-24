@@ -1,5 +1,5 @@
-#include "skins/Skins.hpp"
-#include "core/Utils.hpp"
+#include "Skins.hpp"
+#include "../core/Utils.hpp"
 
 static const int RARITY_VALUE[] = {40, 120, 400, 1500};
 

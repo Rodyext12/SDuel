@@ -1,5 +1,5 @@
-#include "world/World.hpp"
-#include "core/Utils.hpp"
+#include "World.hpp"
+#include "../core/Utils.hpp"
 
 // Every texture is generated in code when a map loads, so there are no image files to ship.
 // A map theme is really just a palette that gets fed into these generators.

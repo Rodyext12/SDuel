@@ -1,7 +1,7 @@
-#include "render/Scene.hpp"
-#include "game/Game.hpp"
-#include "render/Characters.hpp"
-#include "world/World.hpp"
+#include "Scene.hpp"
+#include "../game/Game.hpp"
+#include "Characters.hpp"
+#include "../world/World.hpp"
 
 void DrawWorld() {
     bool lobby = game.screen == SCR_LOBBY, range = game.screen == SCR_RANGE;

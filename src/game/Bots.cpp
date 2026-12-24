@@ -1,11 +1,11 @@
-#include "game/Bots.hpp"
-#include "core/Utils.hpp"
-#include "game/Combat.hpp"
-#include "game/Fighter.hpp"
-#include "game/Game.hpp"
-#include "save/Profile.hpp"
-#include "skins/Skins.hpp"
-#include "world/World.hpp"
+#include "Bots.hpp"
+#include "../core/Utils.hpp"
+#include "Combat.hpp"
+#include "Fighter.hpp"
+#include "Game.hpp"
+#include "../save/Profile.hpp"
+#include "../skins/Skins.hpp"
+#include "../world/World.hpp"
 
 // Bot skill from 0 to 1. Easy, Normal and Hard are fixed; Adaptive moves up and down with how you're doing.
 

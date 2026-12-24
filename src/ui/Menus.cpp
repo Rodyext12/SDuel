@@ -1,9 +1,9 @@
-#include "ui/Menus.hpp"
-#include "game/Game.hpp"
-#include "range/Range.hpp"
-#include "save/Profile.hpp"
-#include "skins/Skins.hpp"
-#include "ui/Widgets.hpp"
+#include "Menus.hpp"
+#include "../game/Game.hpp"
+#include "../range/Range.hpp"
+#include "../save/Profile.hpp"
+#include "../skins/Skins.hpp"
+#include "Widgets.hpp"
 
 void DrawHubTabs(int sw) {
     DrawRectangle(0, 0, sw, GetScreenHeight(), {10, 12, 20, 235});

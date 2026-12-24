@@ -1,10 +1,11 @@
-#include "net/Host.hpp"
-#include "core/Utils.hpp"
-#include "game/Combat.hpp"
-#include "game/Fighter.hpp"
-#include "game/Game.hpp"
-#include "net/Multiplayer.hpp"
-#include "world/World.hpp"
+#include "Host.hpp"
+#include "../core/Utils.hpp"
+#include "../game/Combat.hpp"
+#include "../game/Fighter.hpp"
+#include "../game/Game.hpp"
+#include "Interp.hpp"
+#include "Multiplayer.hpp"
+#include "../world/World.hpp"
 
 static void NetHostRoomBroadcast() {
     Wr w(S_ROOM);
@@ -25,7 +26,11 @@ void NetHost(int perTeam, bool ffa, bool bots, bool friendsOnly) {
     EnableCursor();
 }
 
-void NetOnSpawnRound() { if (NetIsHost()) net.spawnId++; }
+void NetOnSpawnRound() {
+    if (!NetIsHost()) return;
+    net.spawnId++;
+    for (auto& f : game.f) TrailClear(f);  // everyone starts the round from their spawn point
+}
 
 void NetHostStartMatch() {
     int H = (int)net.members.size();
@@ -82,6 +87,7 @@ void NetHostBackToRoom() {
 void NetHostSnapshot() {
     Wr w(S_SNAP);
     w.u8(game.phase); w.f32(game.phaseT); w.f32(game.roundClock); w.u8(game.round); w.u32(net.spawnId);
+    w.f32(net.clock);  // the host's clock: clients use it to space out movement evenly
     w.u8(game.numTeams);
     for (int t = 0; t < game.numTeams; t++) w.u8(game.score[t]);
     w.u8(game.roundWinner + 1); w.u8(game.reasonCode); w.u8(game.matchWinner + 1);
@@ -147,16 +153,17 @@ void NetHostHandle(const transport::Event& e) {
         case C_STATE: {
             if (mi < 0 || !net.inMatch) break;
             uint32_t sid = r.u32();
+            float sentT = r.f32();
             FState s = ReadFighter(r);
             int fi = net.members[mi].fighter;
             if (!r.ok || sid != net.spawnId || fi < 0 || fi >= (int)game.f.size()) break;
             Fighter& f = game.f[fi];
             if (!f.alive || f.remote < 0) break;
             Vector3 np = {Clamp(s.pos.x, -ARENA_X, ARENA_X), Clamp(s.pos.y, 0.f, 10.f), Clamp(s.pos.z, -ARENA_Z, ARENA_Z)};
-            if (game.phase == PH_FREEZE) np = {f.pos.x, np.y, f.pos.z};      // no moving before the round starts
-            if (Vector3Distance(np, f.pos) > 3.f && game.phase != PH_FREEZE) break;  // impossible jump: ignore it
-            f.pos = np;
-            f.yaw = s.yaw; f.pitch = s.pitch;
+            Vector3 prev = TrailNewest(f);
+            if (game.phase == PH_FREEZE) np = {f.pos.x, np.y, f.pos.z};    // no moving before the round starts
+            if (Vector3Distance(np, prev) > 3.f && game.phase != PH_FREEZE) break;  // impossible jump: ignore it
+            TrailAdd(f, sentT, np, s.yaw, Clamp(s.pitch, -1.5f, 1.5f));  // drawn smoothly by TrailStep
             ApplyLook(f, s);
         } break;
         case C_HIT: {

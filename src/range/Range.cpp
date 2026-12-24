@@ -1,15 +1,15 @@
-#include "range/Range.hpp"
-#include "core/Utils.hpp"
-#include "game/Combat.hpp"
-#include "game/Fighter.hpp"
-#include "game/Game.hpp"
-#include "game/PlayerInput.hpp"
-#include "net/Multiplayer.hpp"
-#include "render/ViewModel.hpp"
-#include "save/Profile.hpp"
-#include "skins/Skins.hpp"
-#include "ui/Widgets.hpp"
-#include "world/World.hpp"
+#include "Range.hpp"
+#include "../core/Utils.hpp"
+#include "../game/Combat.hpp"
+#include "../game/Fighter.hpp"
+#include "../game/Game.hpp"
+#include "../game/PlayerInput.hpp"
+#include "../net/Multiplayer.hpp"
+#include "../render/ViewModel.hpp"
+#include "../save/Profile.hpp"
+#include "../skins/Skins.hpp"
+#include "../ui/Widgets.hpp"
+#include "../world/World.hpp"
 
 // 20 targets pop up one at a time at a random angle from where you're aiming. For each one we measure
 // your first flick: how far you turned compared with how far you needed to turn. Turning too far means
@@ -105,6 +105,8 @@ void StartRange() {
 }
 
 void RangeOnShot() { rangeTest.shots++; }
+
+bool RangeFinished() { return rangeTest.done; }
 
 static void RangeMeasure(const Fighter& me, float dt) {
     float dy = WrapAngle(me.yaw - rangeTest.prevY), dp = me.pitch - rangeTest.prevP;

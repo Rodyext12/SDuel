@@ -1,4 +1,4 @@
-#include "save/Profile.hpp"
+#include "Profile.hpp"
 
 Profile profile;
 

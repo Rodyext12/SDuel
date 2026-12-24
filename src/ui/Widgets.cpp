@@ -1,5 +1,5 @@
-#include "ui/Widgets.hpp"
-#include "core/Utils.hpp"
+#include "Widgets.hpp"
+#include "../core/Utils.hpp"
 
 void DrawSkinPreview(const Skin* s, int weapon, Rectangle r) {
     const int CX = 48, CY = 8;

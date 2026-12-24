@@ -2,13 +2,23 @@
 #ifndef SD_GAME_FIGHTER_HPP
 #define SD_GAME_FIGHTER_HPP
 
-#include "core/types.hpp"
-#include "skins/Skins.hpp"
+#include "../core/types.hpp"
+#include "../skins/Skins.hpp"
 
 static const float RADIUS = 0.4f, GRAVITY = 20.f, JUMP_V = 7.2f, MOVE_SPEED = 7.5f;
 static const float EYE_STAND = 1.6f, EYE_CROUCH = 1.2f, EYE_SLIDE = 0.85f, SLIDE_TIME = 0.85f;
 static const int MAG_SIZE = 5;
 static const float BOLT_TIME = 1.1f, RELOAD_TIME = 2.2f, SCOPE_TIME = 0.14f;
+
+// Positions received over the network, oldest first. Other players are drawn a little in the past,
+// blended between two of these, so they move smoothly even though packets arrive unevenly.
+struct NetSample { float t = 0; Vector3 pos{}; float yaw = 0, pitch = 0; };
+struct NetTrail {
+    static const int CAP = 12;
+    NetSample s[CAP];
+    int n = 0;
+    float playT = 0;  // the moment (on the sender's clock) we're showing right now
+};
 
 struct Fighter {
     std::string name;
@@ -38,8 +48,7 @@ struct Fighter {
     float moveYawOffset = 0, avoidT = 0;
     // Only used in online matches
     int remote = -1;          // host: connection id of the player controlling this fighter (-1 = you or a bot)
-    Vector3 netPos{};         // client: latest position from the host, smoothed toward each frame
-    float netYaw = 0, netPitch = 0;
+    NetTrail trail;           // recent positions from the network, for smooth movement (see net/Interp)
 };
 
 Vector3 Forward(float yaw, float pitch);

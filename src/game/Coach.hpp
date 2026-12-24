@@ -2,8 +2,8 @@
 #ifndef SD_GAME_COACH_HPP
 #define SD_GAME_COACH_HPP
 
-#include "core/types.hpp"
-#include "game/Fighter.hpp"
+#include "../core/types.hpp"
+#include "Fighter.hpp"
 
 void CoachUpdate(const Fighter& me, float dt);
 

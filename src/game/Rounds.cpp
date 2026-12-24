@@ -1,14 +1,15 @@
-#include "game/Rounds.hpp"
-#include "game/Bots.hpp"
-#include "game/Coach.hpp"
-#include "game/Combat.hpp"
-#include "game/Fighter.hpp"
-#include "game/Game.hpp"
-#include "game/PlayerInput.hpp"
-#include "net/Client.hpp"
-#include "net/Multiplayer.hpp"
-#include "render/ViewModel.hpp"
-#include "save/Profile.hpp"
+#include "Rounds.hpp"
+#include "Bots.hpp"
+#include "Coach.hpp"
+#include "Combat.hpp"
+#include "Fighter.hpp"
+#include "Game.hpp"
+#include "PlayerInput.hpp"
+#include "../net/Client.hpp"
+#include "../net/Interp.hpp"
+#include "../net/Multiplayer.hpp"
+#include "../render/ViewModel.hpp"
+#include "../save/Profile.hpp"
 
 // Why the round ended, from your point of view. code: 0 = elimination, 1 = time ran out, 2 = everyone died.
 std::string ReasonText(int winner, int code) {
@@ -78,7 +79,11 @@ void UpdateMatch(float dt) {
             return;
         }
     }
-    if (paused || game.phase == PH_MATCH_END) return;
+    if (game.phase == PH_MATCH_END) return;
+    // Offline, the pause menu stops the game. Online it can't: the host runs the match for everyone, so
+    // the match keeps going and only your own controls stop while the menu is open.
+    bool online = NetIsHost() || NetIsClient();
+    if (paused && !online) return;
 
     game.hitMarkerT = std::max(0.f, game.hitMarkerT - dt);
     game.damageFlash = std::max(0.f, game.damageFlash - dt);
@@ -106,13 +111,12 @@ void UpdateMatch(float dt) {
 
     Fighter& me = game.f[0];
     if (me.alive) {
-        PlayerLook(me);
-        CoachUpdate(me, dt);
+        if (!paused) { PlayerLook(me); CoachUpdate(me, dt); }
         UpdateWeaponTimers(me, dt);
-        PlayerCombat(me, frozen || game.phase == PH_ROUND_END);
-        PlayerMove(me, dt, frozen);
+        if (!paused) PlayerCombat(me, frozen || game.phase == PH_ROUND_END);
+        PlayerMove(me, dt, frozen || paused);
         UpdateViewAnim(me, dt);
-    } else if (game.deathCamT <= 0 && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+    } else if (!paused && !game.inputBlocked && game.deathCamT <= 0 && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
         // Click to switch who you're watching
         for (size_t k = 1; k <= game.f.size(); k++) {
             int idx = (game.spectate + (int)k) % (int)game.f.size();
@@ -123,8 +127,12 @@ void UpdateMatch(float dt) {
         NetClientInterpolate(dt);
         return;  // rounds, bots and scoring all happen on the host
     }
-    for (size_t i = 1; i < game.f.size(); i++)
-        if (game.f[i].alive && game.f[i].remote < 0) UpdateBot((int)i, dt, frozen || game.phase == PH_ROUND_END);
+    for (size_t i = 1; i < game.f.size(); i++) {
+        Fighter& x = game.f[i];
+        if (!x.alive) continue;
+        if (x.remote < 0) UpdateBot((int)i, dt, frozen || game.phase == PH_ROUND_END);
+        else TrailStep(x, dt);  // another player: move smoothly between their packets
+    }
 
     // Gently push overlapping fighters apart so nobody ends up standing inside someone else.
     for (size_t i = 0; i < game.f.size(); i++)

@@ -22,6 +22,22 @@
 #include "ui/Widgets.hpp"
 #include "world/World.hpp"
 
+// The Steam overlay (Shift+Tab, or the invite window) needs the mouse. While it's open the game lets go of
+// the cursor and ignores input; in a match it also opens the pause menu, so you come back to that.
+static void HandleSteamOverlay() {
+    static bool hadCursorLocked = false;
+    bool open = transport::OverlayActive();
+    if (open == game.inputBlocked) return;
+    game.inputBlocked = open;
+    if (open) {
+        hadCursorLocked = IsCursorHidden();
+        if (game.screen == SCR_MATCH && game.menu == MENU_NONE && game.phase != PH_MATCH_END) game.menu = MENU_PAUSE;
+        EnableCursor();
+    } else if (hadCursorLocked && game.menu == MENU_NONE && game.screen != SCR_MATCH && !(game.screen == SCR_RANGE && RangeFinished())) {
+        DisableCursor();  // back to walking around the lobby or the range
+    }
+}
+
 int main() {
     transport::Init();  // before the window, so the Steam overlay can attach to it
     SetConfigFlags(FLAG_MSAA_4X_HINT | FLAG_WINDOW_RESIZABLE | FLAG_VSYNC_HINT);
@@ -36,6 +52,7 @@ int main() {
         int sw = GetScreenWidth(), sh = GetScreenHeight();
 
         NetUpdate(dt);
+        HandleSteamOverlay();
         if (game.screen == SCR_LOBBY) UpdateLobby(dt);
         else if (game.screen == SCR_RANGE) UpdateRange(dt);
         else UpdateMatch(dt);

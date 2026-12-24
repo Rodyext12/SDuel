@@ -1,12 +1,12 @@
-#include "ui/Hud.hpp"
-#include "core/Utils.hpp"
-#include "game/Fighter.hpp"
-#include "game/Game.hpp"
-#include "net/Host.hpp"
-#include "net/Multiplayer.hpp"
-#include "save/Profile.hpp"
-#include "skins/Skins.hpp"
-#include "ui/Widgets.hpp"
+#include "Hud.hpp"
+#include "../core/Utils.hpp"
+#include "../game/Fighter.hpp"
+#include "../game/Game.hpp"
+#include "../net/Host.hpp"
+#include "../net/Multiplayer.hpp"
+#include "../save/Profile.hpp"
+#include "../skins/Skins.hpp"
+#include "Widgets.hpp"
 
 RenderTexture2D scopeRT{};
 

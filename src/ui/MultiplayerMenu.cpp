@@ -1,11 +1,11 @@
-#include "ui/MultiplayerMenu.hpp"
-#include "net/net_transport.hpp"
-#include "game/Game.hpp"
-#include "net/Client.hpp"
-#include "net/Host.hpp"
-#include "net/Multiplayer.hpp"
-#include "save/Profile.hpp"
-#include "ui/Widgets.hpp"
+#include "MultiplayerMenu.hpp"
+#include "../net/net_transport.hpp"
+#include "../game/Game.hpp"
+#include "../net/Client.hpp"
+#include "../net/Host.hpp"
+#include "../net/Multiplayer.hpp"
+#include "../save/Profile.hpp"
+#include "Widgets.hpp"
 
 static int mpMode = 0;  // index into the mode buttons
 

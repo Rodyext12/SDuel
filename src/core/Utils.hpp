@@ -2,7 +2,7 @@
 #ifndef SD_CORE_UTILS_HPP
 #define SD_CORE_UTILS_HPP
 
-#include "core/types.hpp"
+#include "types.hpp"
 
 extern std::mt19937 rng;
 

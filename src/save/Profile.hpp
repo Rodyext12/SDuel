@@ -2,8 +2,8 @@
 #ifndef SD_SAVE_PROFILE_HPP
 #define SD_SAVE_PROFILE_HPP
 
-#include "core/types.hpp"
-#include "skins/Skins.hpp"
+#include "../core/types.hpp"
+#include "../skins/Skins.hpp"
 
 struct Profile {
     int coins = 300;

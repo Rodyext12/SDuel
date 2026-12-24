@@ -2,7 +2,7 @@
 #ifndef SD_UI_HUD_HPP
 #define SD_UI_HUD_HPP
 
-#include "core/types.hpp"
+#include "../core/types.hpp"
 
 extern RenderTexture2D scopeRT;
 

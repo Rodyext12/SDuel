@@ -2,9 +2,9 @@
 #ifndef SD_GAME_GAME_HPP
 #define SD_GAME_GAME_HPP
 
-#include "core/types.hpp"
-#include "game/Fighter.hpp"
-#include "skins/Skins.hpp"
+#include "../core/types.hpp"
+#include "Fighter.hpp"
+#include "../skins/Skins.hpp"
 
 enum Screen { SCR_LOBBY, SCR_MATCH, SCR_RANGE };
 
@@ -19,6 +19,7 @@ struct FeedItem { std::string killer, victim; int kTeam, vTeam, weapon; bool hea
 struct Game {
     Screen screen = SCR_LOBBY;
     Menu menu = MENU_NONE;
+    bool inputBlocked = false;  // the Steam overlay is open: ignore mouse and keyboard
     std::vector<Fighter> f;  // index 0 is always the local player
     std::vector<Tracer> tracers;
     std::vector<FeedItem> feed;

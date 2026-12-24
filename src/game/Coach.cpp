@@ -1,8 +1,8 @@
-#include "game/Coach.hpp"
-#include "core/Utils.hpp"
-#include "game/Combat.hpp"
-#include "game/Game.hpp"
-#include "save/Profile.hpp"
+#include "Coach.hpp"
+#include "../core/Utils.hpp"
+#include "Combat.hpp"
+#include "Game.hpp"
+#include "../save/Profile.hpp"
 
 // Watches each fast mouse "flick". When the mouse settles, it finds the enemy head nearest the
 // crosshair and compares how far you turned with how far you needed to turn.

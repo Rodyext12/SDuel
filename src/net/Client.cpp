@@ -1,13 +1,14 @@
-#include "net/Client.hpp"
-#include "core/Utils.hpp"
-#include "game/Fighter.hpp"
-#include "game/Game.hpp"
-#include "game/Rounds.hpp"
-#include "net/Multiplayer.hpp"
-#include "render/ViewModel.hpp"
-#include "save/Profile.hpp"
-#include "skins/Skins.hpp"
-#include "world/World.hpp"
+#include "Client.hpp"
+#include "../core/Utils.hpp"
+#include "../game/Fighter.hpp"
+#include "../game/Game.hpp"
+#include "../game/Rounds.hpp"
+#include "Interp.hpp"
+#include "Multiplayer.hpp"
+#include "../render/ViewModel.hpp"
+#include "../save/Profile.hpp"
+#include "../skins/Skins.hpp"
+#include "../world/World.hpp"
 
 void NetJoin(uint64_t lobbyId, const std::string& label) {
     NetLeave();
@@ -64,6 +65,7 @@ static void NetClientStart(Rd& r) {
 
 static void NetClientSnapshot(Rd& r) {
     int phase = r.u8(); float phaseT = r.f32(), clock = r.f32(); int round = r.u8(); uint32_t sid = r.u32();
+    float hostT = r.f32();
     int nt = r.u8();
     std::vector<int> sc(nt);
     for (auto& v : sc) v = r.u8();
@@ -87,8 +89,8 @@ static void NetClientSnapshot(Rd& r) {
             f.hp = hp[i];
             if (f.alive && !alive) { f.alive = false; f.deathT = 0; f.fallYaw = fy[i]; }
         } else {
-            if (newRound || (!f.alive && alive) || Vector3Distance(f.pos, s.pos) > 4.f) { f.pos = s.pos; f.yaw = s.yaw; f.pitch = s.pitch; }
-            f.netPos = s.pos; f.netYaw = s.yaw; f.netPitch = s.pitch;
+            if (newRound || (!f.alive && alive) || Vector3Distance(TrailNewest(f), s.pos) > 4.f) TrailSnap(f, hostT, s.pos, s.yaw, s.pitch);
+            else TrailAdd(f, hostT, s.pos, s.yaw, s.pitch);
             ApplyLook(f, s);
             f.hp = hp[i];
             if (f.alive && !alive) { f.deathT = 0; f.fallYaw = fy[i]; }
@@ -139,14 +141,8 @@ static void NetClientFeed(Rd& r) {
 }
 
 void NetClientInterpolate(float dt) {
-    float a = Clamp(dt * 15.f, 0.f, 1.f);
-    for (size_t i = 1; i < game.f.size(); i++) {
-        Fighter& f = game.f[i];
-        if (!f.alive) continue;
-        f.pos = Vector3Lerp(f.pos, f.netPos, a);
-        f.yaw += WrapAngle(f.netYaw - f.yaw) * a;
-        f.pitch = Lerp(f.pitch, f.netPitch, a);
-    }
+    for (size_t i = 1; i < game.f.size(); i++)
+        if (game.f[i].alive) TrailStep(game.f[i], dt);
 }
 
 // We're out of the game, one way or another. Go back to the Multiplayer tab and say why.

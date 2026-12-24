@@ -2,13 +2,13 @@
 #ifndef SD_NET_MULTIPLAYER_HPP
 #define SD_NET_MULTIPLAYER_HPP
 
-#include "core/types.hpp"
-#include "game/Fighter.hpp"
-#include "net/net_transport.hpp"
+#include "../core/types.hpp"
+#include "../game/Fighter.hpp"
+#include "net_transport.hpp"
 
 enum MsgType : uint8_t { C_HELLO = 1, C_STATE, C_HIT, C_SHOT, S_ROOM, S_REJECT, S_START, S_SNAP, S_FEED, S_TRACER, S_TOROOM };
 
-static const int NET_VERSION = 3;  // bump when messages change, so old and new copies of the game refuse each other
+static const int NET_VERSION = 4;  // bump when messages change, so old and new copies of the game refuse each other
 
 struct Wr {
     std::vector<uint8_t> b;

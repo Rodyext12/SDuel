@@ -2,7 +2,7 @@
 #ifndef SD_GAME_ROUNDS_HPP
 #define SD_GAME_ROUNDS_HPP
 
-#include "core/types.hpp"
+#include "../core/types.hpp"
 
 std::string ReasonText(int winner, int code);
 void UpdateMatch(float dt);

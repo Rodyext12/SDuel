@@ -1,13 +1,13 @@
-#include "lobby/Lobby.hpp"
-#include "core/Utils.hpp"
-#include "game/Fighter.hpp"
-#include "game/Game.hpp"
-#include "game/PlayerInput.hpp"
-#include "range/Range.hpp"
-#include "render/Scene.hpp"
-#include "save/Profile.hpp"
-#include "ui/Widgets.hpp"
-#include "world/World.hpp"
+#include "Lobby.hpp"
+#include "../core/Utils.hpp"
+#include "../game/Fighter.hpp"
+#include "../game/Game.hpp"
+#include "../game/PlayerInput.hpp"
+#include "../range/Range.hpp"
+#include "../render/Scene.hpp"
+#include "../save/Profile.hpp"
+#include "../ui/Widgets.hpp"
+#include "../world/World.hpp"
 
 void UpdateLobby(float dt) {
     if (game.menu == MENU_ROOM) return;
