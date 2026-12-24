@@ -5,6 +5,6 @@
 #include "../core/types.hpp"
 
 std::string ReasonText(int winner, int code);
-void UpdateMatch(float dt);
+void        UpdateMatch(float dt);
 
 #endif

@@ -19,18 +19,18 @@ void UpdateBot(int id, float dt, bool frozen) {
     UpdateWeaponTimers(b, dt);
     if (frozen) { MoveFighter(b, {0, 0, 0}, false, false, dt); return; }
 
-    float skill = BotSkill();
-    float reaction = Lerp(1.05f, 0.3f, skill), aimErr = Lerp(0.055f, 0.012f, skill), turnRate = Lerp(5.f, 9.5f, skill);
+    const float skill = BotSkill();
+    const float reaction = Lerp(1.05f, 0.3f, skill), aimErr = Lerp(0.055f, 0.012f, skill), turnRate = Lerp(5.f, 9.5f, skill);
     // Habits picked up from the player this match (only used by bots fighting the player).
-    bool vsPlayer = b.team != game.f[0].team;
-    bool playerKnifes = vsPlayer && game.habit.knifeKills >= 2 && game.habit.knifeKills > game.habit.sniperKills;
+    const bool vsPlayer = b.team != game.f[0].team;
+    const bool playerKnifes = vsPlayer && game.habit.knifeKills >= 2 && game.habit.knifeKills > game.habit.sniperKills;
 
     // Go for the closest enemy we can actually see. If nobody's in sight, head toward the closest one anyway.
     int vis = -1, any = -1; float bestVis = 1e9f, bestAny = 1e9f;
     for (size_t i = 0; i < game.f.size(); i++) {
         Fighter& o = game.f[i];
-        if ((int)i == id || !o.alive || o.team == b.team) continue;
-        float d = Vector3Distance(b.pos, o.pos);
+        if ((int)i == id || !o.alive || o.team == b.team) { continue; }
+        const float d = Vector3Distance(b.pos, o.pos);
         if (d < bestAny) { bestAny = d; any = (int)i; }
         if (d < bestVis && CanSee(b, o)) { bestVis = d; vis = (int)i; }
     }
@@ -51,22 +51,22 @@ void UpdateBot(int id, float dt, bool frozen) {
             }
         }
         Vector3 d = Vector3Subtract(aimPoint, EyePos(b));
-        float wantYaw = atan2f(d.x, d.z);
-        float wantPitch = atan2f(d.y, sqrtf(d.x * d.x + d.z * d.z));
-        float turn = (vis >= 0 ? turnRate : turnRate * 0.45f) * dt;
+        const float wantYaw = atan2f(d.x, d.z);
+        const float wantPitch = atan2f(d.y, sqrtf(d.x * d.x + d.z * d.z));
+        const float turn = (vis >= 0 ? turnRate : turnRate * 0.45f) * dt;
         float dy = wantYaw - b.yaw;
         while (dy > PI) dy -= 2 * PI;
         while (dy < -PI) dy += 2 * PI;
         b.yaw += Clamp(dy, -turn, turn);
         b.pitch += Clamp(wantPitch - b.pitch, -turn, turn);
-        float dist = Vector3Distance(b.pos, t.pos);
-        bool aimed = fabsf(dy) < 0.08f;
+        const float dist = Vector3Distance(b.pos, t.pos);
+        const bool aimed = fabsf(dy) < 0.08f;
 
         if (vis >= 0) {
             b.reactT -= dt;
             // Close range: pull the knife and rush - unless the player has been winning knife fights,
             // in which case keep the distance and shoot instead.
-            bool rush = dist < 9.f && !(playerKnifes && t.isPlayer && dist > 3.f);
+            const bool rush = dist < 9.f && !(playerKnifes && t.isPlayer && dist > 3.f);
             if (rush) {
                 SwapWeapon(b, W_KNIFE);
                 wish = FlatForward(b.yaw);
@@ -99,11 +99,12 @@ void UpdateBot(int id, float dt, bool frozen) {
         } else {
             b.wantScope = false;
             SwapWeapon(b, dist < 12 && !(playerKnifes) ? W_KNIFE : W_SNIPER);
-            Vector3 to = Vector3Subtract(t.pos, b.pos); to.y = 0;
-            float moveYaw = atan2f(to.x, to.z) + b.moveYawOffset;
+            Vector3 to = Vector3Subtract(t.pos, b.pos);
+            to.y = 0;
+            const float moveYaw = atan2f(to.x, to.z) + b.moveYawOffset;
             wish = FlatForward(moveYaw);
             // Cheap obstacle avoidance: if there's a wall right in front of us, sidestep for a moment.
-            Ray probe{{b.pos.x, b.pos.y + 0.5f, b.pos.z}, wish};
+            const Ray probe{{b.pos.x, b.pos.y + 0.5f, b.pos.z}, wish};
             if (RayWalls(probe, 1.6f) < 1.6f && b.avoidT <= 0) {
                 b.moveYawOffset = (irand(0, 1) ? 1 : -1) * PI / 2;
                 b.avoidT = frand(0.6f, 1.4f);

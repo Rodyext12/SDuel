@@ -11,7 +11,7 @@
 #include "../world/World.hpp"
 
 void UpdateLobby(float dt) {
-    if (game.menu == MENU_ROOM) return;
+    if (game.menu == MENU_ROOM) { return; }
     bool pad = IsGamepadAvailable(0);
     bool start = pad && IsGamepadButtonPressed(0, GAMEPAD_BUTTON_MIDDLE_RIGHT);
     bool select = pad && IsGamepadButtonPressed(0, GAMEPAD_BUTTON_MIDDLE_LEFT);
@@ -20,37 +20,54 @@ void UpdateLobby(float dt) {
         return;
     }
     if (game.menu != MENU_NONE) {   // Cases / Inventory / Multiplayer / Settings
-        if (MenuMultiplayerPopupOpen()) return;  // Esc/B closes the popup first
-        if (IsKeyPressed(KEY_TAB) || UiBack() || start || select) { game.menu = MENU_NONE; DisableCursor(); SaveProfile(); }
+        if (MenuMultiplayerPopupOpen()) { return; }  // Esc/B closes the popup first
+        if (IsKeyPressed(KEY_TAB) || UiBack() || start || select) {
+            game.menu = MENU_NONE;
+            DisableCursor();
+            SaveProfile();
+        }
         return;
     }
-    if (IsKeyPressed(KEY_ESCAPE) || start) { game.menu = MENU_PAUSE; EnableCursor(); return; }
-    if (IsKeyPressed(KEY_TAB) || select) { game.menu = MENU_HUB_CASES; EnableCursor(); return; }
+    if (IsKeyPressed(KEY_ESCAPE) || start) {
+        game.menu = MENU_PAUSE;
+        EnableCursor();
+        return;
+    }
+    if (IsKeyPressed(KEY_TAB) || select) {
+        game.menu = MENU_HUB_CASES;
+        EnableCursor();
+        return;
+    }
     Fighter& me = game.f[0];
     PlayerLook(me);
     PlayerMove(me, dt, false);
     int on = -1;
     for (size_t i = 0; i < pads.size(); i++)
-        if (Vector2Distance({me.pos.x, me.pos.z}, {pads[i].pos.x, pads[i].pos.z}) < 1.15f && me.pos.y < 0.5f) on = (int)i;
+        if (Vector2Distance({me.pos.x, me.pos.z}, {pads[i].pos.x, pads[i].pos.z}) < 1.15f && me.pos.y < 0.5f)  {on = (int)i; }
     if (on != game.padIndex) { game.padIndex = on; game.padT = 2.f; }
     if (on >= 0) {
         game.padT -= dt;
-        if (game.padT <= 0) { if (pads[on].perTeam == 0) StartRange(); else StartMatch(pads[on].perTeam, pads[on].ffa); }
+        if (game.padT <= 0) {
+            if (pads[on].perTeam == 0) { StartRange(); }
+            else { StartMatch(pads[on].perTeam, pads[on].ffa); }
+        }
     }
 }
 
 void DrawLobby3D(Camera3D& cam) {
     BeginMode3D(cam);
     DrawWorld();
-    float t = (float)GetTime();
+    const float t = (float)GetTime();
     for (size_t i = 0; i < pads.size(); i++) {
         Pad& p = pads[i];
-        bool active = (int)i == game.padIndex;
+        const bool active = (int)i == game.padIndex;
         DrawCylinder(p.pos, 1.3f, 1.3f, 0.05f, 40, {52, 58, 78, 255});
-        float glow = active ? 1.f : 0.72f + 0.08f * sinf(t * 2.f + i);
+        const float glow = active ? 1.f : 0.72f + 0.08f * sinf(t * 2.f + i);
         DrawCylinder({p.pos.x, 0.05f, p.pos.z}, 1.1f, 1.1f, 0.04f, 40, Shade(p.col, glow));
         DrawCubeS({p.pos.x, 3.62f, LOBBY_R - 0.12f}, 2.6f, 0.12f, 0.18f, p.col);   // color strip on the sign
-        if (active) DrawCylinder({p.pos.x, 0.09f, p.pos.z}, 1.1f, 1.1f, 0.1f + 2.4f * (1.f - game.padT / 2.f), 40, Fade(p.col, 0.2f));
+        if (active) {
+            DrawCylinder({p.pos.x, 0.09f, p.pos.z}, 1.1f, 1.1f, 0.1f + 2.4f * (1.f - game.padT / 2.f), 40, Fade(p.col, 0.2f));
+        }
     }
     EndMode3D();
 }
@@ -58,18 +75,18 @@ void DrawLobby3D(Camera3D& cam) {
 void DrawLobbyHUD(Camera3D& cam, int sw, int sh) {
     for (size_t i = 0; i < pads.size(); i++) {
         const Pad& pd = pads[i];
-        Vector3 lp = {pd.pos.x, 2.95f, LOBBY_R - 0.3f};
-        if (Vector3DotProduct(Vector3Subtract(lp, cam.position), Vector3Subtract(cam.target, cam.position)) <= 0) continue;
-        Vector2 s = GetWorldToScreen(lp, cam);
+        const Vector3 lp = {pd.pos.x, 2.95f, LOBBY_R - 0.3f};
+        if (Vector3DotProduct(Vector3Subtract(lp, cam.position), Vector3Subtract(cam.target, cam.position)) <= 0) { continue; }
+        const Vector2 s = GetWorldToScreen(lp, cam);
         TextC(pd.label, s.x, s.y - 16, 24, WHITE);
         TextC(pd.ffa ? "6 PLAYERS" : pd.perTeam == 0 ? "SENS TEST" : TextFormat("%d VS %d", pd.perTeam, pd.perTeam), s.x, s.y + 12, 11, pd.col);
     }
     TextC("SNIPER DUELS", 120, 18, 28, {255, 200, 60, 255});
     DrawRectangleRounded({(float)sw - 190, 16, 170, 36}, 0.5f, 8, {20, 22, 30, 200});
     TextC(TextFormat("%d COINS", profile.coins), sw - 105.f, 26, 18, GOLD);
-    const char* hint = IsGamepadAvailable(0) ? "WALK ONTO A PAD TO QUEUE     START  PAUSE     SELECT  MENU"
-                                             : "WALK ONTO A PAD TO QUEUE     ESC  PAUSE     TAB  CASES / INVENTORY / SETTINGS";
-    float hw = (float)MeasureText(hint, 14) + 40;
+    const char* hint = IsGamepadAvailable(0) ?    "WALK ONTO A PAD TO QUEUE     START  PAUSE     SELECT  MENU"
+                                                : "WALK ONTO A PAD TO QUEUE     ESC  PAUSE     TAB  CASES / INVENTORY / SETTINGS";
+    const float hw = (float)MeasureText(hint, 14) + 40;
     DrawRectangleRounded({sw / 2.f - hw / 2, sh - 52.f, hw, 32}, 0.5f, 8, {20, 22, 30, 190});
     TextC(hint, sw / 2.f, sh - 43.f, 14, WHITE);
     if (game.padIndex >= 0) {

@@ -26,21 +26,40 @@ void NetClientHit(int victim, float dmg, bool head, const char* how) {
 
 static void NetClientRoundReset() {
     BuildArena((game.round - 1) % 2);
-    for (auto& p : game.f) {
-        p.vel = {0, 0, 0}; p.hp = 100; p.alive = true; p.weapon = W_SNIPER; p.ammo = MAG_SIZE;
-        p.fireCd = 0; p.knifeCd = 0; p.reloadT = 0; p.scopeT = 0; p.wantScope = false; p.swapT = 0;
-        p.eyeH = EYE_STAND; p.sliding = false; p.slideCd = 0; p.landDip = 0; p.deathT = 0;
-        p.swingT = 0; p.recoilT = 0; p.crouchHeld = false;
+    for (auto& character : game.f) {
+        character.vel        = {0, 0, 0};
+        character.hp         = 100;
+        character.alive      = true;
+        character.weapon     = W_SNIPER;
+        character.ammo       = MAG_SIZE;
+        character.fireCd     = 0;
+        character.knifeCd    = 0;
+        character.reloadT    = 0;
+        character.scopeT     = 0;
+        character.wantScope  = false;
+        character.swapT      = 0;
+        character.eyeH       = EYE_STAND;
+        character.sliding    = false;
+        character.slideCd    = 0;
+        character.landDip    = 0;
+        character.deathT     = 0;
+        character.swingT     = 0;
+        character.recoilT    = 0;
+        character.crouchHeld = false;
     }
     game.tracers.clear();
-    game.fadeInT = game.round > 1 ? 0.6f : 0.f;
-    game.labelT = 2.5f; game.bannerT = 0; game.roundKills = 0; game.killPopT = 0;
-    game.spectate = -1; game.deathCamT = 0;
-    view = ViewAnim{};
+    game.fadeInT    =  game.round > 1 ? 0.6f : 0.f;
+    game.labelT     =  2.5f;
+    game.bannerT    =  0;
+    game.roundKills =  0;
+    game.killPopT   =  0;
+    game.spectate   = -1;
+    game.deathCamT  =  0;
+    view            = ViewAnim{};
 }
 
 static void NetClientStart(Rd& r) {
-    int perTeam = r.u8(); bool ffa = r.u8(); int numTeams = r.u8(); int n = r.u8();
+    int perTeam = r.u8();bool ffa = r.u8(); int numTeams = r.u8(); int n = r.u8();
     std::vector<Fighter> list(n);
     for (auto& f : list) { f.name = r.str(); f.team = r.u8(); f.remote = r.u8() ? 0 : -1; }
     int mine = r.u8();

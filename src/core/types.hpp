@@ -2,9 +2,9 @@
 #ifndef SD_CORE_TYPES_HPP
 #define SD_CORE_TYPES_HPP
 
-#include "raylib.h"
-#include "raymath.h"
-#include "rlgl.h"
+#include "../../build/_deps/raylib-src/src/raylib.h"
+#include "../../build/_deps/raylib-src/src/raymath.h"
+#include "../../build/_deps/raylib-src/src/rlgl.h"
 
 #include <algorithm>
 #include <cctype>

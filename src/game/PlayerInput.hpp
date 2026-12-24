@@ -10,8 +10,8 @@
 Vector2 PadStick(bool right);
 Vector2 PadStickRaw(bool right);
 
-void PlayerLook(Fighter& p);
-void PlayerMove(Fighter& p, float dt, bool frozen);
-void PlayerCombat(Fighter& p, bool frozen);
+void    PlayerLook(Fighter& p);
+void    PlayerMove(Fighter& p, float dt, bool frozen);
+void    PlayerCombat(Fighter& p, bool frozen);
 
 #endif
