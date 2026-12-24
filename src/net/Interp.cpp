@@ -30,10 +30,10 @@ void TrailStep(Fighter& f, float dt) {
     // Our playback clock runs at normal speed and gently follows the sender's clock, so small timing
     // wobbles don't show. If it's far off (a long hiccup), it simply jumps.
     tr.playT += dt;
-    float err = (last.t - INTERP_DELAY) - tr.playT;
+    const float err = (last.t - INTERP_DELAY) - tr.playT;
     if (fabsf(err) > 0.3f) tr.playT += err;
     else tr.playT += err * Clamp(dt * 2.f, 0.f, 1.f);
-    float t = tr.playT;
+    const float t = tr.playT;
 
     NetSample out = last;
     if (t <= tr.s[0].t) {
@@ -42,9 +42,9 @@ void TrailStep(Fighter& f, float dt) {
         // Past the newest packet: keep going the same way for a moment.
         if (tr.n >= 2) {
             const NetSample& prev = tr.s[tr.n - 2];
-            float span = last.t - prev.t;
+            const float span = last.t - prev.t;
             if (span > 1e-4f) {
-                float ex = std::min(t - last.t, INTERP_EXTRAP) / span;
+                const float ex = std::min(t - last.t, INTERP_EXTRAP) / span;
                 out.pos = Vector3Add(last.pos, Vector3Scale(Vector3Subtract(last.pos, prev.pos), ex));
                 out.yaw = last.yaw + WrapAngle(last.yaw - prev.yaw) * ex;
                 out.pitch = Clamp(last.pitch + (last.pitch - prev.pitch) * ex, -1.5f, 1.5f);
@@ -55,7 +55,7 @@ void TrailStep(Fighter& f, float dt) {
         int i = 0;
         while (i + 1 < tr.n && tr.s[i + 1].t <= t) i++;
         const NetSample &a = tr.s[i], &b = tr.s[i + 1];
-        float k = (t - a.t) / std::max(b.t - a.t, 1e-4f);
+        const float k = (t - a.t) / std::max(b.t - a.t, 1e-4f);
         out.pos = Vector3Lerp(a.pos, b.pos, k);
         out.yaw = a.yaw + WrapAngle(b.yaw - a.yaw) * k;
         out.pitch = Lerp(a.pitch, b.pitch, k);

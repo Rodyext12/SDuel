@@ -31,13 +31,13 @@ void SpawnRound() {
     std::shuffle(ffaSpawns.begin(), ffaSpawns.end(), rng);
     for (size_t i = 0; i < game.f.size(); i++) {
         Fighter& p = game.f[i];
-        int k = teamCount[p.team]++;
+        const int k = teamCount[p.team]++;
         if (game.ffa) {
             p.pos = ffaSpawns[i % ffaSpawns.size()];
             p.yaw = atan2f(-p.pos.x, -p.pos.z);
         } else {
-            float spread = game.perTeam == 1 ? 0 : Lerp(-12, 12, k / float(game.perTeam - 1));
-            float z = (p.team == 0 ? -1 : 1) * (game.perTeam > 4 ? 19.5f + (k % 2) * 1.5f : 20.f);
+            const float spread = game.perTeam == 1 ? 0 : Lerp(-12, 12, k / float(game.perTeam - 1));
+            const float z = (p.team == 0 ? -1 : 1) * (game.perTeam > 4 ? 19.5f + (k % 2) * 1.5f : 20.f);
             p.pos = {spread, 0, z};
             p.yaw = p.team == 0 ? 0 : PI;
         }
@@ -86,7 +86,7 @@ void BeginMatch(const std::vector<Fighter>& list, int perTeam, bool ffa, int num
 
 // Solo match against bots (the lobby duel pads).
 void StartMatch(int perTeam, bool ffa) {
-    int total = ffa ? perTeam : perTeam * 2;
+    const int total = ffa ? perTeam : perTeam * 2;
     std::vector<int> names(24);
     for (int i = 0; i < 24; i++) names[i] = i;
     std::shuffle(names.begin(), names.end(), rng);

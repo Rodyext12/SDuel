@@ -1,5 +1,6 @@
 #include "Host.hpp"
 #include "../core/Utils.hpp"
+#include "../core/Version.hpp"
 #include "../game/Combat.hpp"
 #include "../game/Fighter.hpp"
 #include "../game/Game.hpp"
@@ -33,7 +34,7 @@ void NetOnSpawnRound() {
 }
 
 void NetHostStartMatch() {
-    int H = (int)net.members.size();
+    const int H = (int)net.members.size();
     std::vector<Fighter> list;
     std::vector<int> names(24);
     for (int i = 0; i < 24; i++) names[i] = i;
@@ -74,7 +75,7 @@ void NetHostStartMatch() {
 }
 
 void NetHostBackToRoom() {
-    Wr w(S_TOROOM);
+    const Wr w(S_TOROOM);
     SendAll(w, true);
     net.inMatch = false;
     for (auto& m : net.members) m.fighter = -1;
@@ -114,7 +115,7 @@ void NetHostHandle(const transport::Event& e) {
     if (e.type == transport::EV_CONNECT) return;  // wait for their hello
     if (e.type == transport::EV_DISCONNECT) {
         if (mi < 0) return;
-        NetMember m = net.members[mi];
+        const NetMember m = net.members[mi];
         net.members.erase(net.members.begin() + mi);
         if (net.inMatch && m.fighter >= 0 && m.fighter < (int)game.f.size()) {
             Fighter& f = game.f[m.fighter];   // a bot takes over, or the slot stays empty
@@ -130,14 +131,18 @@ void NetHostHandle(const transport::Event& e) {
     Rd r(e.data);
     switch (e.data[0]) {
         case C_HELLO: {
-            int ver = r.u8();
+            const int ver = r.u8();
             std::string raw = r.str(), name;
-            for (char ch : raw) if (isalnum((unsigned char)ch) || ch == '_' || ch == '-' || ch == ' ') name += ch;
+            const std::string theirVersion = r.str(), theirBuild = r.str();  // empty from copies made before the check
+            for (const char ch : raw) if (isalnum((unsigned char)ch) || ch == '_' || ch == '-' || ch == ' ') name += ch;
             if (name.size() > 24) name.resize(24);
             if (name.empty()) name = "Player";
             if (mi >= 0) { NetHostRoomBroadcast(); break; }  // a repeated hello from someone already in the room
             std::string why;
-            if (ver != NET_VERSION) why = "The host has a different version of the game.";
+            if (ver != NET_VERSION || !SameVersion(theirVersion, theirBuild)) {
+                const std::string theirs = theirVersion.empty() ? "an older version" : theirVersion + " (" + theirBuild + ")";
+                why = "Different versions: the host has " + VersionString() + ", you have " + theirs + ". Update both and rebuild.";
+            }
             else if (net.inMatch) why = "A match is already in progress. Try again when it ends.";
             else if ((int)net.members.size() >= NetCap()) why = "The room is full.";
             if (!why.empty()) {
@@ -152,15 +157,15 @@ void NetHostHandle(const transport::Event& e) {
         } break;
         case C_STATE: {
             if (mi < 0 || !net.inMatch) break;
-            uint32_t sid = r.u32();
-            float sentT = r.f32();
-            FState s = ReadFighter(r);
-            int fi = net.members[mi].fighter;
+            const uint32_t sid = r.u32();
+            const float sentT = r.f32();
+            const FState s = ReadFighter(r);
+            const int fi = net.members[mi].fighter;
             if (!r.ok || sid != net.spawnId || fi < 0 || fi >= (int)game.f.size()) break;
             Fighter& f = game.f[fi];
             if (!f.alive || f.remote < 0) break;
             Vector3 np = {Clamp(s.pos.x, -ARENA_X, ARENA_X), Clamp(s.pos.y, 0.f, 10.f), Clamp(s.pos.z, -ARENA_Z, ARENA_Z)};
-            Vector3 prev = TrailNewest(f);
+            const Vector3 prev = TrailNewest(f);
             if (game.phase == PH_FREEZE) np = {f.pos.x, np.y, f.pos.z};    // no moving before the round starts
             if (Vector3Distance(np, prev) > 3.f && game.phase != PH_FREEZE) break;  // impossible jump: ignore it
             TrailAdd(f, sentT, np, s.yaw, Clamp(s.pitch, -1.5f, 1.5f));  // drawn smoothly by TrailStep
@@ -168,12 +173,12 @@ void NetHostHandle(const transport::Event& e) {
         } break;
         case C_HIT: {
             if (mi < 0 || !net.inMatch || game.phase != PH_LIVE) break;
-            int v = r.u8(); float dmg = r.f32(); bool head = r.u8(); int how = r.u8();
+            const int v = r.u8(); float dmg = r.f32(); const bool head = r.u8(); const int how = r.u8();
             // Rate limits: nobody can shoot faster than the bolt cycles or swing faster than the knife allows.
             NetMember& mem = net.members[mi];
             if (how == 0) { if (net.clock - mem.lastShot < BOLT_TIME * 0.8f) break; mem.lastShot = net.clock; }
             else { if (net.clock - mem.lastKnife < 0.35f) break; mem.lastKnife = net.clock; }
-            int a = net.members[mi].fighter;
+            const int a = net.members[mi].fighter;
             if (!r.ok || a < 0 || a >= (int)game.f.size() || v >= (int)game.f.size()) break;
             Fighter &att = game.f[a], &vic = game.f[v];
             if (!att.alive || !vic.alive || att.team == vic.team) break;
@@ -183,7 +188,7 @@ void NetHostHandle(const transport::Event& e) {
         } break;
         case C_SHOT: {
             if (mi < 0 || !net.inMatch) break;
-            Vector3 a = r.v3(), b = r.v3();
+            const Vector3 a = r.v3(), b = r.v3();
             if (!r.ok) break;
             game.tracers.push_back({a, b, 0.35f, {255, 120, 90, 255}});
             Wr w(S_TRACER); w.v3(a); w.v3(b);

@@ -4,7 +4,7 @@
 #include "../world/World.hpp"
 
 void DrawWorld() {
-    bool lobby = game.screen == SCR_LOBBY, range = game.screen == SCR_RANGE;
+    const bool lobby = game.screen == SCR_LOBBY, range = game.screen == SCR_RANGE;
     DrawFloor(lobby ? LOBBY_R : range ? 26.f : ARENA_X, lobby ? LOBBY_R : range ? 26.f : ARENA_Z);
     for (auto& w : walls) DrawTexBox(w.bb, w.mat);
     for (auto& d : decor) DrawTexBox(d.bb, d.mat);

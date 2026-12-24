@@ -32,6 +32,7 @@ struct LobbyInfo {
     std::string name, mode;
     int players = 0, cap = 0;
     bool busy = false;
+    std::string version, build;  // the host's game version and build id (empty from copies made before the check)
 };
 
 struct Found {
@@ -41,15 +42,15 @@ struct Found {
     std::string friendName;
 };
 
-bool Init();          // call before InitWindow so the Steam overlay can hook in
-bool Available();     // false if Steam wasn't running when the game started
-void Shutdown();
+bool        Init();       // call before InitWindow so the Steam overlay can hook in
+bool        Available();  // false if Steam wasn't running when the game started
+void        Shutdown();
 std::string SteamName();
 
 // Hosting. Creating the lobby takes a moment; HostState() says how it went.
 enum HostStatus { HOST_IDLE = 0, HOST_CREATING, HOST_READY, HOST_FAILED };
 bool Host(int maxPlayers, bool friendsOnly);
-int HostState();
+int  HostState();
 void SetLobbyInfo(const LobbyInfo& info, bool joinable);
 void InviteFriends();  // opens the Steam overlay's invite window
 

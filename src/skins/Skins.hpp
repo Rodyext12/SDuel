@@ -41,10 +41,10 @@ static const int CATALOG_N = sizeof(CATALOG) / sizeof(CATALOG[0]);
 struct Skin { int cat; int pattern; float wear; };
 
 const char* ConditionName(float w);
-int SellValue(const Skin& s);
-Color SkinColorAt(const Skin* s, int weapon, float u, float v);
-Skin RollSkin(int weapon);
+int         SellValue(const Skin& s);
+Color       SkinColorAt(const Skin* s, int weapon, float u, float v);
+Skin        RollSkin(int weapon);
 std::string MakeTradeCode(const Skin& s);
-bool ParseTradeCode(const std::string& code, Skin& out);
+bool        ParseTradeCode(const std::string& code, Skin& out);
 
 #endif

@@ -13,23 +13,23 @@ Vector2 PadStickRaw(bool right) {
 }
 
 Vector2 PadStick(bool right) {
-    Vector2 v = PadStickRaw(right);
-    float len = sqrtf(v.x * v.x + v.y * v.y), dz = profile.deadzone;
+    const Vector2 v = PadStickRaw(right);
+    const float len = sqrtf(v.x * v.x + v.y * v.y), dz = profile.deadzone;
     if (len <= dz || len < 1e-4f) return {0, 0};
     // Round (radial) deadzone, so diagonals aren't cut off, rescaled so it starts from 0 at the edge.
-    float scaled = std::min((len - dz) / (1.f - dz), 1.f);
+    const float scaled = std::min((len - dz) / (1.f - dz), 1.f);
     return {v.x / len * scaled, v.y / len * scaled};
 }
 
 void PlayerLook(Fighter& p) {
     if (game.inputBlocked) return;
-    float zoom = game.screen == SCR_LOBBY ? 1.f : (p.weapon == W_SNIPER ? Lerp(view.fov / 78.f, 0.27f, Smooth(p.scopeT)) : view.fov / 78.f);
-    Vector2 md = GetMouseDelta();
+    const float zoom = game.screen == SCR_LOBBY ? 1.f : (p.weapon == W_SNIPER ? Lerp(view.fov / 78.f, 0.27f, Smooth(p.scopeT)) : view.fov / 78.f);
+    const Vector2 md = GetMouseDelta();
     p.yaw -= md.x * profile.sens * zoom;
     p.pitch -= md.y * profile.sens * zoom;
     if (IsGamepadAvailable(0)) {
-        float dt = GetFrameTime();
-        Vector2 look = PadStick(true);
+        const float dt = GetFrameTime();
+        const Vector2 look = PadStick(true);
         p.yaw -= look.x * 3.2f * dt * zoom;
         p.pitch -= look.y * 2.4f * dt * zoom;
     }
@@ -38,7 +38,7 @@ void PlayerLook(Fighter& p) {
 
 void PlayerMove(Fighter& p, float dt, bool frozen) {
     Vector3 wish{0, 0, 0};
-    Vector3 fw = FlatForward(p.yaw), rt = FlatRight(p.yaw);
+    const Vector3 fw = FlatForward(p.yaw), rt = FlatRight(p.yaw);
     if (IsKeyDown(KEY_W)) wish = Vector3Add(wish, fw);
     if (IsKeyDown(KEY_S)) wish = Vector3Subtract(wish, fw);
     if (IsKeyDown(KEY_D)) wish = Vector3Add(wish, rt);
@@ -46,7 +46,7 @@ void PlayerMove(Fighter& p, float dt, bool frozen) {
     bool jump = IsKeyDown(KEY_SPACE);
     bool crouch = IsKeyDown(KEY_C) || IsKeyDown(KEY_LEFT_CONTROL);
     if (IsGamepadAvailable(0)) {
-        Vector2 move = PadStick(false);
+        const Vector2 move = PadStick(false);
         wish = Vector3Add(wish, Vector3Scale(rt, move.x));
         wish = Vector3Subtract(wish, Vector3Scale(fw, move.y));
         jump = jump || IsGamepadButtonDown(0, GAMEPAD_BUTTON_RIGHT_FACE_DOWN);
@@ -59,7 +59,7 @@ void PlayerMove(Fighter& p, float dt, bool frozen) {
 
 void PlayerCombat(Fighter& p, bool frozen) {
     if (game.inputBlocked) { p.wantScope = false; return; }
-    bool pad = IsGamepadAvailable(0);
+    const bool pad = IsGamepadAvailable(0);
     if (IsKeyPressed(KEY_ONE)) SwapWeapon(p, W_SNIPER);
     if (IsKeyPressed(KEY_TWO)) SwapWeapon(p, W_KNIFE);
     if (IsKeyPressed(KEY_F) && p.reloadT <= 0 && p.scopeT < 0.05f && p.swingT <= 0) view.inspectT = 2.2f;
@@ -68,9 +68,9 @@ void PlayerCombat(Fighter& p, bool frozen) {
     if ((IsKeyPressed(KEY_R) || (pad && IsGamepadButtonPressed(0, GAMEPAD_BUTTON_RIGHT_FACE_LEFT))) &&
         p.weapon == W_SNIPER && p.ammo < MAG_SIZE && p.reloadT <= 0)
         p.reloadT = RELOAD_TIME;
-    bool fire = IsMouseButtonPressed(MOUSE_BUTTON_LEFT) || (pad && IsGamepadButtonPressed(0, GAMEPAD_BUTTON_RIGHT_TRIGGER_2));
-    bool alt = IsMouseButtonDown(MOUSE_BUTTON_RIGHT) || (pad && IsGamepadButtonDown(0, GAMEPAD_BUTTON_LEFT_TRIGGER_2));
-    bool altPressed = IsMouseButtonPressed(MOUSE_BUTTON_RIGHT) || (pad && IsGamepadButtonPressed(0, GAMEPAD_BUTTON_LEFT_TRIGGER_2));
+    const bool fire = IsMouseButtonPressed(MOUSE_BUTTON_LEFT) || (pad && IsGamepadButtonPressed(0, GAMEPAD_BUTTON_RIGHT_TRIGGER_2));
+    const bool alt = IsMouseButtonDown(MOUSE_BUTTON_RIGHT) || (pad && IsGamepadButtonDown(0, GAMEPAD_BUTTON_LEFT_TRIGGER_2));
+    const bool altPressed = IsMouseButtonPressed(MOUSE_BUTTON_RIGHT) || (pad && IsGamepadButtonPressed(0, GAMEPAD_BUTTON_LEFT_TRIGGER_2));
     if (p.weapon == W_SNIPER) {
         p.wantScope = alt;
         if (alt) view.inspectT = 0;

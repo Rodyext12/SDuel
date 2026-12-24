@@ -89,13 +89,13 @@ static SteamAPICall_t createCall = 0, enterCall = 0, listCall = 0;
 
 static bool InLobby(uint64 who) {
     if (!lobby) return false;
-    int n = SteamAPI_ISteamMatchmaking_GetNumLobbyMembers(MM, lobby);
+    const int n = SteamAPI_ISteamMatchmaking_GetNumLobbyMembers(MM, lobby);
     for (int i = 0; i < n; i++) if (SteamAPI_ISteamMatchmaking_GetLobbyMemberByIndex(MM, lobby, i) == who) return true;
     return false;
 }
 
 static void CloseSession(uint64 who) {
-    SteamNetworkingIdentity i = Ident(who);
+    const SteamNetworkingIdentity i = Ident(who);
     SteamAPI_ISteamNetworkingMessages_CloseSessionWithUser(MSG, i);
 }
 
@@ -125,7 +125,7 @@ static void Reset() {
 
 // Client: leave and tell the game why.
 static void Drop(int why) {
-    bool was = joined || lobby;
+    const bool was = joined || lobby;
     Reset();
     if (was) pending.push_back({EV_DISCONNECT, 0, {}, why});
 }
@@ -134,7 +134,7 @@ static void PeerLeft(uint64 who) {
     if (hosting) {
         auto it = peerOf.find(who);
         if (it == peerOf.end()) return;
-        int peer = it->second;
+        const int peer = it->second;
         ForgetPeer(peer);
         pending.push_back({EV_DISCONNECT, peer, {}, REASON_NONE});
     } else if (joined && who == host) {
@@ -157,9 +157,9 @@ static void OnCreated(const LobbyCreated_t& r, bool ioFail) {
 
 static void OnEntered(const LobbyEnter_t& r, bool ioFail) {
     if (hosting || !lobby || r.m_ulSteamIDLobby != lobby) return;
-    uint32 resp = ioFail ? (uint32)k_EChatRoomEnterResponseError : r.m_EChatRoomEnterResponse;
+    const uint32 resp = ioFail ? (uint32)k_EChatRoomEnterResponseError : r.m_EChatRoomEnterResponse;
     if (resp != k_EChatRoomEnterResponseSuccess) {
-        int why = resp == k_EChatRoomEnterResponseFull ? REASON_LOBBY_FULL
+        const int why = resp == k_EChatRoomEnterResponseFull ? REASON_LOBBY_FULL
                 : resp == k_EChatRoomEnterResponseNotAllowed ? REASON_NOT_JOINABLE  // the host closed it during a match
                 : REASON_JOIN_FAILED;
         Drop(why);
@@ -227,7 +227,7 @@ static void OnEvent(int id, const uint8* data, int size) {
         // Steam asks whether we want to talk to someone. Only people in our lobby get through.
         case SteamNetworkingMessagesSessionRequest_t::k_iCallback: {
             SteamNetworkingMessagesSessionRequest_t r; memcpy(&r, data, std::min((int)sizeof r, size));
-            uint64 who = IdOf(r.m_identityRemote);
+            const uint64 who = IdOf(r.m_identityRemote);
             if (hosting) {
                 // The lobby's member list can lag a moment behind their first packet, so give them a few seconds.
                 if (InLobby(who)) SteamAPI_ISteamNetworkingMessages_AcceptSessionWithUser(MSG, r.m_identityRemote);
@@ -239,7 +239,7 @@ static void OnEvent(int id, const uint8* data, int size) {
 
         case SteamNetworkingMessagesSessionFailed_t::k_iCallback: {
             SteamNetworkingMessagesSessionFailed_t r; memcpy(&r, data, std::min((int)sizeof r, size));
-            uint64 who = IdOf(r.m_info.m_identityRemote);
+            const uint64 who = IdOf(r.m_info.m_identityRemote);
             if (hosting) PeerLeft(who);
             else if (joined && who == host) Drop(REASON_TIMEOUT);
         } break;
@@ -314,6 +314,8 @@ void SetLobbyInfo(const LobbyInfo& info, bool canJoin) {
     SteamAPI_ISteamMatchmaking_SetLobbyData(MM, lobby, "players", std::to_string(info.players).c_str());
     SteamAPI_ISteamMatchmaking_SetLobbyData(MM, lobby, "cap", std::to_string(info.cap).c_str());
     SteamAPI_ISteamMatchmaking_SetLobbyData(MM, lobby, "busy", info.busy ? "1" : "0");
+    SteamAPI_ISteamMatchmaking_SetLobbyData(MM, lobby, "ver", info.version.c_str());
+    SteamAPI_ISteamMatchmaking_SetLobbyData(MM, lobby, "build", info.build.c_str());
     SteamAPI_ISteamMatchmaking_SetLobbyJoinable(MM, lobby, canJoin);
 }
 
@@ -350,11 +352,11 @@ void RefreshLobbies() {
 static void ScanSomeFriends() {
     if (friendScanNext < 0) return;
     for (int k = 0; k < 16 && friendScanNext < friendScanCount; k++, friendScanNext++) {
-        uint64 f = SteamAPI_ISteamFriends_GetFriendByIndex(FR, friendScanNext, k_EFriendFlagImmediate);
+        const uint64 f = SteamAPI_ISteamFriends_GetFriendByIndex(FR, friendScanNext, k_EFriendFlagImmediate);
         FriendGameInfo_t g;
         if (!SteamAPI_ISteamFriends_GetFriendGamePlayed(FR, f, &g)) continue;
         if (g.m_gameID.AppID() != TEST_APP_ID || !g.m_steamIDLobby.IsValid()) continue;
-        uint64 l = g.m_steamIDLobby.ConvertToUint64();
+        const uint64 l = g.m_steamIDLobby.ConvertToUint64();
         friendScanFound[l] = f;
         SteamAPI_ISteamMatchmaking_RequestLobbyData(MM, l);  // the answer fills in GetLobbyData below
     }
@@ -373,6 +375,8 @@ static bool ReadLobby(uint64 id, LobbyInfo& out) {
     out.players = atoi(LobbyData(id, "players").c_str());
     out.cap = atoi(LobbyData(id, "cap").c_str());
     out.busy = LobbyData(id, "busy") == "1";
+    out.version = LobbyData(id, "ver");
+    out.build = LobbyData(id, "build");
     return !out.name.empty();
 }
 
@@ -390,7 +394,7 @@ void Lobbies(std::vector<Found>& out) {
         out.push_back(f);
         seen.insert(kv.first);
     }
-    for (uint64 id : publicLobbies) {
+    for (const uint64 id : publicLobbies) {
         if (seen.count(id)) continue;
         Found f;
         if (!ReadLobby(id, f.info)) continue;
@@ -402,7 +406,7 @@ void Lobbies(std::vector<Found>& out) {
 bool OverlayActive() { return steamOk && overlayOpen; }
 
 uint64_t TakeJoinRequest() {
-    uint64_t id = joinRequest;
+    const uint64_t id = joinRequest;
     joinRequest = 0;
     return id;
 }
@@ -415,10 +419,10 @@ void Poll(std::vector<Event>& out) {
     // A client also notices the host leaving if lobby ownership moves to someone else.
     if (!hosting && joined && SteamAPI_ISteamMatchmaking_GetLobbyOwner(MM, lobby) != host) Drop(REASON_HOST_LEFT);
 
-    double now = Now();
+    const double now = Now();
     for (auto it = waiting.begin(); it != waiting.end();) {
         if (hosting && InLobby(it->first)) {
-            SteamNetworkingIdentity i = Ident(it->first);
+            const SteamNetworkingIdentity i = Ident(it->first);
             SteamAPI_ISteamNetworkingMessages_AcceptSessionWithUser(MSG, i);
             it = waiting.erase(it);
         } else if (now > it->second) {
@@ -429,8 +433,8 @@ void Poll(std::vector<Event>& out) {
     }
     // Close sessions with kicked players once the goodbye message has had time to arrive.
     for (auto it = kickAt.begin(); it != kickAt.end();) {
-        int peer = it->first;
-        double t = it->second;
+        const int peer = it->first;
+        const double t = it->second;
         ++it;
         if (now >= t) ForgetPeer(peer);
     }
@@ -438,11 +442,11 @@ void Poll(std::vector<Event>& out) {
     if (hosting || joined) {
         SteamNetworkingMessage_t* msgs[64];
         for (;;) {
-            int n = SteamAPI_ISteamNetworkingMessages_ReceiveMessagesOnChannel(MSG, 0, msgs, 64);
+            const int n = SteamAPI_ISteamNetworkingMessages_ReceiveMessagesOnChannel(MSG, 0, msgs, 64);
             if (n <= 0) break;
             for (int i = 0; i < n; i++) {
                 SteamNetworkingMessage_t* m = msgs[i];
-                uint64 who = IdOf(m->m_identityPeer);
+                const uint64 who = IdOf(m->m_identityPeer);
                 const uint8_t* p = (const uint8_t*)m->m_pData;
                 std::vector<uint8_t> data(p, p + m->m_cbSize);
                 SteamAPI_SteamNetworkingMessage_t_Release(m);
@@ -484,9 +488,9 @@ void Send(int peer, const std::vector<uint8_t>& d, bool reliable) {
     } else {
         return;
     }
-    int flags = (reliable ? k_nSteamNetworkingSend_ReliableNoNagle : k_nSteamNetworkingSend_UnreliableNoDelay)
+    const int flags = (reliable ? k_nSteamNetworkingSend_ReliableNoNagle : k_nSteamNetworkingSend_UnreliableNoDelay)
               | k_nSteamNetworkingSend_AutoRestartBrokenSession;
-    SteamNetworkingIdentity i = Ident(to);
+    const SteamNetworkingIdentity i = Ident(to);
     SteamAPI_ISteamNetworkingMessages_SendMessageToUser(MSG, i, d.data(), (uint32)d.size(), flags, 0);
 }
 

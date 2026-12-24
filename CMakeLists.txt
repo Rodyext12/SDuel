@@ -97,6 +97,15 @@ add_executable(SniperDuels
   src/ui/MultiplayerMenu.cpp
   src/ui/Widgets.cpp
   src/world/World.cpp)
+# The build id (Git commit) for the version check in multiplayer; see src/core/Version.hpp.
+set(SD_GEN_DIR "${CMAKE_BINARY_DIR}/generated")
+add_custom_target(sd_build_id
+  COMMAND ${CMAKE_COMMAND} -DSRC_DIR=${CMAKE_SOURCE_DIR} -DOUT_FILE=${SD_GEN_DIR}/build_id.hpp -P ${CMAKE_SOURCE_DIR}/cmake/BuildId.cmake
+  BYPRODUCTS ${SD_GEN_DIR}/build_id.hpp
+  COMMENT "Checking the build id")
+add_dependencies(SniperDuels sd_build_id)
+target_include_directories(SniperDuels PRIVATE "${SD_GEN_DIR}")
+
 # The game's own files include each other by path relative to themselves (e.g. "../net/Client.hpp"),
 # so they need no include folder. Only the libraries do:
 target_include_directories(SniperDuels PRIVATE "${STEAMWORKS_DIR}/public")

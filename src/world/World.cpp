@@ -41,7 +41,7 @@ static Texture2D PanelTexture(Color c, uint32_t seed) {
     Image img = GenImageColor(W, H, c);
     for (int y = 0; y < H; y++)
         for (int x = 0; x < W; x++) {
-            int px = x % 64;
+            const int px = x % 64;
             float f = 1.04f - 0.08f * (y / (float)H);
             f *= 0.985f + 0.03f * hashf(seed, x / 3, y / 3);
             if (px < 2 || y < 2) f = 0.62f;
@@ -50,7 +50,7 @@ static Texture2D PanelTexture(Color c, uint32_t seed) {
         }
     for (int px0 = 0; px0 < W; px0 += 64)
         for (int k = 0; k < 4; k++) {
-            int rx = px0 + (k % 2 ? 56 : 6), ry = k / 2 ? 120 : 6;
+            const int rx = px0 + (k % 2 ? 56 : 6), ry = k / 2 ? 120 : 6;
             ImageDrawRectangle(&img, rx, ry, 3, 3, Shade(c, 0.7f));
             ImageDrawPixel(&img, rx, ry, Shade(c, 1.2f));
         }
@@ -76,13 +76,13 @@ static Texture2D ContainerTexture(Color c) {
     Image img = GenImageColor(W, H, c);
     for (int y = 0; y < H; y++)
         for (int x = 0; x < W; x++) {
-            int ph = x % 16;
+            const int ph = x % 16;
             float f = ph < 8 ? 0.86f + ph * 0.03f : 1.1f - (ph - 8) * 0.03f;
             if (y < 12 || y > H - 13) f = 0.7f;
             if (x < 2) f = 0.6f;
             ImageDrawPixel(&img, x, y, Shade(c, f));
         }
-    for (int bx : {44, 84}) ImageDrawRectangle(&img, bx, 20, 3, H - 40, Shade(c, 0.55f));
+    for (const int bx : {44, 84}) ImageDrawRectangle(&img, bx, 20, 3, H - 40, Shade(c, 0.55f));
     return FinishTexture(img);
 }
 
@@ -115,9 +115,9 @@ void SetTheme(int t) {
 // Box with per-face shading (fake sunlight) and world-aligned tiling.
 void DrawTexBox(const BoundingBox& b, int mat) {
     const MatInfo& m = mats[mat];
-    float x0 = b.min.x, y0 = b.min.y, z0 = b.min.z, x1 = b.max.x, y1 = b.max.y, z1 = b.max.z, tw = m.tw;
+    const float x0 = b.min.x, y0 = b.min.y, z0 = b.min.z, x1 = b.max.x, y1 = b.max.y, z1 = b.max.z, tw = m.tw;
     auto V = [&](float y) { return m.topAnchor ? (y1 - y) / m.th : -y / m.th; };
-    auto L = [](float f) { unsigned char v = (unsigned char)(255 * f); rlColor4ub(v, v, v, 255); };
+    auto L = [](float f) { const unsigned char v = (unsigned char)(255 * f); rlColor4ub(v, v, v, 255); };
     auto P = [](float u, float v, float x, float y, float z) { rlTexCoord2f(u, v); rlVertex3f(x, y, z); };
     rlSetTexture(m.tex.id);
     rlBegin(RL_QUADS);
@@ -139,7 +139,7 @@ void DrawTexBox(const BoundingBox& b, int mat) {
 
 void DrawFloor(float hx, float hz) {
     const MatInfo& m = mats[MAT_FLOOR];
-    float tw = m.tw;
+    const float tw = m.tw;
     rlSetTexture(m.tex.id);
     rlBegin(RL_QUADS);
     rlColor4ub(255, 255, 255, 255);
@@ -153,7 +153,7 @@ void DrawFloor(float hx, float hz) {
 
 // Untextured cube with the same per-face shading, used for weapons and characters.
 void DrawCubeS(Vector3 p, float w, float h, float l, Color c) {
-    float x0 = p.x - w / 2, x1 = p.x + w / 2, y0 = p.y - h / 2, y1 = p.y + h / 2, z0 = p.z - l / 2, z1 = p.z + l / 2;
+    const float x0 = p.x - w / 2, x1 = p.x + w / 2, y0 = p.y - h / 2, y1 = p.y + h / 2, z0 = p.z - l / 2, z1 = p.z + l / 2;
     auto C = [&](float f) {
         rlColor4ub((unsigned char)Clamp(c.r * f, 0, 255), (unsigned char)Clamp(c.g * f, 0, 255), (unsigned char)Clamp(c.b * f, 0, 255), c.a);
     };
@@ -186,8 +186,8 @@ void AddDecor(Vector3 mn, Vector3 mx, int mat) { decor.push_back({{mn, mx}, mat}
 // Trim on the inside of the outer walls: a darker strip along the floor and a thin hazard stripe higher up.
 void WallTrim(float X, float Z) {
     const float e = 0.04f;
-    float ys[2][2] = {{0.f, 0.9f}, {1.9f, 2.15f}};
-    int mt[2] = {MAT_DARK, MAT_BAND};
+    const float ys[2][2] = {{0.f, 0.9f}, {1.9f, 2.15f}};
+    const int mt[2] = {MAT_DARK, MAT_BAND};
     for (int k = 0; k < 2; k++) {
         AddDecor({-X, ys[k][0], Z - e}, {X, ys[k][1], Z}, mt[k]);
         AddDecor({-X, ys[k][0], -Z}, {X, ys[k][1], -Z + e}, mt[k]);
@@ -225,9 +225,9 @@ void BuildArena(int theme) {
     AddDecor({-X, H - 0.3f, -Z}, {-X + 0.3f, H, Z}, MAT_TRIM);
     for (int sx = -1; sx <= 1; sx += 2)
         for (int sz = -1; sz <= 1; sz += 2) {
-            float px = sx * (X - 1.2f), pz = sz * (Z - 1.2f);
+            const float px = sx * (X - 1.2f), pz = sz * (Z - 1.2f);
             AddDecor({px - 0.12f, 0, pz - 0.12f}, {px + 0.12f, 6.6f, pz + 0.12f}, MAT_TRIM);
-            float ix = px - sx * 1.1f;
+            const float ix = px - sx * 1.1f;
             AddDecor({std::min(px, ix) - 0.1f, 6.4f, pz - 0.25f}, {std::max(px, ix) + 0.1f, 6.65f, pz + 0.25f}, MAT_TRIM);
             AddDecor({ix - 0.35f, 6.25f, pz - 0.2f}, {ix + 0.35f, 6.4f, pz + 0.2f}, MAT_LAMP);
         }
@@ -264,7 +264,7 @@ void BuildLobby() {
 float RayWalls(Ray r, float maxDist) {
     float best = 1e9f;
     for (auto& w : walls) {
-        RayCollision c = GetRayCollisionBox(r, w.bb);
+        const RayCollision c = GetRayCollisionBox(r, w.bb);
         if (c.hit && c.distance < best && c.distance <= maxDist) best = c.distance;
     }
     return best;

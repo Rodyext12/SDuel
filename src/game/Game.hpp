@@ -68,12 +68,12 @@ static const char* BOT_NAMES[] = {"Ghost", "Viper", "Hawk", "Raven", "Blitz", "N
                                   "Zero", "Flint", "Onyx", "Jinx", "Bolt", "Saber", "Frost", "Drift", "Pike", "Ash",
                                   "Volt", "Kite", "Lynx", "Moss"};
 
-void Toast(const std::string& s);
-Color TeamColor(int team);
+void        Toast(const std::string& s);
+Color       TeamColor(int team);
 std::string TeamName(int team);
-void SpawnRound();
-void BeginMatch(const std::vector<Fighter>& list, int perTeam, bool ffa, int numTeams);
-void StartMatch(int perTeam, bool ffa);
-void GoToLobby();
+void        SpawnRound();
+void        BeginMatch(const std::vector<Fighter>& list, int perTeam, bool ffa, int numTeams);
+void        StartMatch(int perTeam, bool ffa);
+void        GoToLobby();
 
 #endif

@@ -12,8 +12,8 @@ RenderTexture2D scopeRT{};
 
 // Zoomed view inside the lens; the normal view stays visible (dimmed) around it.
 void DrawScopeOverlay(int sw, int sh, float a) {
-    float R = sh * 0.31f * Lerp(0.9f, 1.f, a);
-    Vector2 c{sw / 2.f, sh / 2.f};
+    const float R = sh * 0.31f * Lerp(0.9f, 1.f, a);
+    const Vector2 c{sw / 2.f, sh / 2.f};
     DrawRing(c, R, sqrtf((float)sw * sw + (float)sh * sh), 0, 360, 96, Fade({8, 10, 14, 255}, 0.55f * a));
     rlDisableBackfaceCulling();
     rlSetTexture(scopeRT.texture.id);
@@ -21,7 +21,7 @@ void DrawScopeOverlay(int sw, int sh, float a) {
     rlColor4ub(255, 255, 255, (unsigned char)(255 * a));
     const int N = 72;
     for (int i = 0; i < N; i++) {
-        float a0 = i * 2 * PI / N, a1 = (i + 1) * 2 * PI / N;
+        const float a0 = i * 2 * PI / N, a1 = (i + 1) * 2 * PI / N;
         Vector2 pts[3] = {c, {c.x + cosf(a0) * R, c.y + sinf(a0) * R}, {c.x + cosf(a1) * R, c.y + sinf(a1) * R}};
         for (auto& q : pts) { rlTexCoord2f(q.x / sw, 1.f - q.y / sh); rlVertex2f(q.x, q.y); }
     }
@@ -33,17 +33,17 @@ void DrawScopeOverlay(int sw, int sh, float a) {
     DrawRing(c, R, R + 6, 0, 360, 96, Fade({20, 22, 28, 255}, a));
     DrawRing(c, R - 2, R, 0, 360, 96, Fade({90, 200, 210, 255}, 0.6f * a));
     // Reticle: thin crosshair with a gap, a red chevron at the aim point, and range ticks below it.
-    Color rc = Fade({10, 10, 12, 255}, a);
-    float gap = 14;
+    const Color rc = Fade({10, 10, 12, 255}, a);
+    const float gap = 14;
     DrawLineEx({c.x - R, c.y}, {c.x - gap, c.y}, 1.5f, rc);
     DrawLineEx({c.x + gap, c.y}, {c.x + R, c.y}, 1.5f, rc);
     DrawLineEx({c.x, c.y - R}, {c.x, c.y - gap}, 1.5f, rc);
     DrawLineEx({c.x, c.y + gap}, {c.x, c.y + R}, 1.5f, rc);
-    Color ch = Fade({235, 84, 60, 255}, a);
+    const Color ch = Fade({235, 84, 60, 255}, a);
     DrawLineEx({c.x, c.y}, {c.x - 9, c.y + 10}, 2.f, ch);
     DrawLineEx({c.x, c.y}, {c.x + 9, c.y + 10}, 2.f, ch);
     for (int k = 1; k <= 3; k++) {
-        float y = c.y + gap + 16.f * k, w = 11.f - k * 2.f;
+        const float y = c.y + gap + 16.f * k, w = 11.f - k * 2.f;
         DrawLineEx({c.x - w, y}, {c.x + w, y}, 1.5f, rc);
     }
 }
@@ -51,31 +51,31 @@ void DrawScopeOverlay(int sw, int sh, float a) {
 // Slides two dark panels in from the sides (t = 0 open, 1 closed): the transition between rounds.
 static void DrawWipe(int sw, int sh, float t) {
     if (t <= 0) return;
-    int w = (int)(sw / 2.f * t) + 1;
+    const int w = (int)(sw / 2.f * t) + 1;
     DrawRectangle(0, 0, w, sh, {14, 16, 20, 255});
     DrawRectangle(sw - w, 0, w, sh, {14, 16, 20, 255});
 }
 
 void DrawMatchHUD(int sw, int sh, float scopeA) {
-    Fighter& me = game.f[0];
-    float cx = sw / 2.f, cy = sh / 2.f;
-    int ally = me.team;
-    Color ac = Shade(TeamColor(ally), 1.1f);
-    Color ec = game.ffa ? Color{235, 110, 90, 255} : Shade(TeamColor(1 - ally), 1.1f);
-    Color panel{18, 20, 26, 200};
+    const Fighter& me = game.f[0];
+    const float cx = sw / 2.f, cy = sh / 2.f;
+    const int ally = me.team;
+    const Color ac = Shade(TeamColor(ally), 1.1f);
+    const Color ec = game.ffa ? Color{235, 110, 90, 255} : Shade(TeamColor(1 - ally), 1.1f);
+    const Color panel{18, 20, 26, 200};
     int myScore = game.score[ally], theirScore = 0;
     for (int t = 0; t < game.numTeams; t++) if (t != ally) theirScore = std::max(theirScore, game.score[t]);
     int allyAlive = 0, enemyAlive = 0;
     for (auto& f : game.f) if (f.alive) (f.team == ally ? allyAlive : enemyAlive)++;
 
     // Top: score bar, round pips, players left
-    Rectangle bar{cx - 170, 12, 340, 44};
+    const Rectangle bar{cx - 170, 12, 340, 44};
     DrawRectangleRounded(bar, 0.4f, 8, panel);
     DrawRectangleRounded({bar.x, bar.y, 92, bar.height}, 0.4f, 8, Fade(ac, 0.9f));
     DrawRectangleRounded({bar.x + bar.width - 92, bar.y, 92, bar.height}, 0.4f, 8, Fade(ec, 0.9f));
     TextC(TextFormat("%d", myScore), bar.x + 46, bar.y + 7, 30, WHITE);
     TextC(TextFormat("%d", theirScore), bar.x + bar.width - 46, bar.y + 7, 30, WHITE);
-    float clock = std::max(0.f, game.roundClock);
+    const float clock = std::max(0.f, game.roundClock);
     TextC(TextFormat("%d:%02d", (int)clock / 60, (int)clock % 60), cx, bar.y + 5, 22, WHITE);
     TextC(TextFormat("ROUND %d  -  FIRST TO 6", game.round), cx, bar.y + 30, 10, {200, 204, 214, 255});
     for (int k = 0; k < TEAM_TARGET_SCORE; k++) {
@@ -87,25 +87,25 @@ void DrawMatchHUD(int sw, int sh, float scopeA) {
 
     // Round start: countdown ring, then GO!
     if (game.phase == PH_FREEZE) {
-        float t = std::max(0.f, game.phaseT), frac = t - floorf(t);
-        int n = std::max(1, (int)ceilf(t));
-        float r = 40 + 16 * frac;
+        const float t = std::max(0.f, game.phaseT), frac = t - floorf(t);
+        const int n = std::max(1, (int)ceilf(t));
+        const float r = 40 + 16 * frac;
         DrawRing({cx, cy - 120}, r - 4, r, 0, 360 * frac, 64, Fade(WHITE, 0.85f));
         TextC(TextFormat("%d", n), cx, cy - 140, 40, WHITE);
         TextC("GET READY", cx, cy - 66, 14, {220, 224, 232, 255});
     } else if (game.bannerT > 1.4f) {
-        float t = 2.2f - game.bannerT;
-        float sc = 1.f + (1.f - Smooth(t / 0.15f)) * 0.6f, a = 1.f - Smooth((t - 0.5f) / 0.3f);
+        const float t = 2.2f - game.bannerT;
+        const float sc = 1.f + (1.f - Smooth(t / 0.15f)) * 0.6f, a = 1.f - Smooth((t - 0.5f) / 0.3f);
         TextC("GO!", cx, cy - 150, (int)(56 * sc), Fade(ac, a));
     }
 
     // Kill feed, top right
     for (size_t i = 0; i < game.feed.size(); i++) {
         const FeedItem& fi = game.feed[i];
-        float a = Clamp(fi.t / 0.4f, 0, 1);
-        int kw = MeasureText(fi.killer.c_str(), 14), vw = MeasureText(fi.victim.c_str(), 14);
-        float w = kw + vw + 62.f, x = sw - 16 - w, y = 70 + i * 28.f;
-        bool mine = fi.killer == me.name || fi.victim == me.name;
+        const float a = Clamp(fi.t / 0.4f, 0, 1);
+        const int kw = MeasureText(fi.killer.c_str(), 14), vw = MeasureText(fi.victim.c_str(), 14);
+        const float w = kw + vw + 62.f, x = sw - 16 - w, y = 70 + i * 28.f;
+        const bool mine = fi.killer == me.name || fi.victim == me.name;
         DrawRectangleRounded({x, y, w, 24}, 0.3f, 6, Fade({18, 20, 26, 255}, 0.72f * a));
         if (mine) DrawRectangleRoundedLinesEx({x, y, w, 24}, 0.3f, 6, 1.5f, Fade(WHITE, 0.6f * a));
         DrawText(fi.killer.c_str(), (int)x + 10, (int)y + 5, 14, Fade(Shade(TeamColor(fi.kTeam), 1.25f), a));
@@ -116,8 +116,8 @@ void DrawMatchHUD(int sw, int sh, float scopeA) {
 
     // "ELIMINATED" when you get a kill
     if (game.killPopT > 0) {
-        float t = 2.2f - game.killPopT, a = Clamp(game.killPopT / 0.4f, 0, 1);
-        float sc = 1.f + 0.3f * (1.f - Smooth(t / 0.12f));
+        const float t = 2.2f - game.killPopT, a = Clamp(game.killPopT / 0.4f, 0, 1);
+        const float sc = 1.f + 0.3f * (1.f - Smooth(t / 0.12f));
         std::string vn = game.killPopName;
         for (auto& ch : vn) ch = (char)toupper((unsigned char)ch);
         TextC("ELIMINATED", cx, cy + 66, (int)(22 * sc), Fade(WHITE, a));
@@ -133,16 +133,16 @@ void DrawMatchHUD(int sw, int sh, float scopeA) {
         // Bottom left: your name and health
         std::string nm = profile.name.empty() ? "PLAYER" : profile.name;
         for (auto& ch : nm) ch = (char)toupper((unsigned char)ch);
-        float hx = 24, hy = sh - 84.f;
+        const float hx = 24, hy = sh - 84.f;
         DrawText(nm.c_str(), (int)hx + 2, (int)hy - 18, 12, {210, 214, 222, 255});
         DrawRectangleRounded({hx, hy, 236, 58}, 0.25f, 8, panel);
-        Color hc = me.hp > 35 ? WHITE : ec;
+        const Color hc = me.hp > 35 ? WHITE : ec;
         DrawText(TextFormat("%d", (int)me.hp), (int)hx + 14, (int)hy + 11, 36, hc);
         DrawText("HP", (int)hx + 84, (int)hy + 30, 12, LIGHTGRAY);
         DrawRectangleRounded({hx + 110, hy + 25, 110, 9}, 1.f, 6, {50, 54, 64, 255});
         if (me.hp > 0) DrawRectangleRounded({hx + 110, hy + 25, 110 * me.hp / 100.f, 9}, 1.f, 6, me.hp > 35 ? ac : ec);
         // Bottom right: weapon, skin and ammo
-        float wx = sw - 260.f, wy = sh - 84.f;
+        const float wx = sw - 260.f, wy = sh - 84.f;
         const Skin* sk = EquippedSkin(me.weapon);
         DrawText("[1] SNIPER   [2] KNIFE", (int)wx + 2, (int)wy - 18, 12, {210, 214, 222, 255});
         DrawRectangleRounded({wx, wy, 236, 58}, 0.25f, 8, panel);
@@ -161,7 +161,7 @@ void DrawMatchHUD(int sw, int sh, float scopeA) {
             DrawSkinPreview(sk, W_KNIFE, {wx + 128, wy + 18, 92, 22});
         }
     } else {
-        int s = game.spectate;
+        const int s = game.spectate;
         if (game.deathCamT > 0 && game.killerId >= 0)
             TextC(TextFormat("TAKEN OUT BY %s", game.f[game.killerId].name.c_str()), cx, sh - 120.f, 22, ec);
         else
@@ -170,8 +170,8 @@ void DrawMatchHUD(int sw, int sh, float scopeA) {
 
     // Hit marker
     if (game.hitMarkerT > 0) {
-        Color c = game.hitWasKill ? Color{235, 84, 60, 255} : WHITE;
-        float o = 8, l = 7;
+        const Color c = game.hitWasKill ? Color{235, 84, 60, 255} : WHITE;
+        const float o = 8, l = 7;
         DrawLineEx({cx - o, cy - o}, {cx - o - l, cy - o - l}, 2, c);
         DrawLineEx({cx + o, cy - o}, {cx + o + l, cy - o - l}, 2, c);
         DrawLineEx({cx - o, cy + o}, {cx - o - l, cy + o + l}, 2, c);
@@ -181,11 +181,11 @@ void DrawMatchHUD(int sw, int sh, float scopeA) {
 
     // Round over: a banner across the middle, then the wipe into the next round
     if (game.phase == PH_ROUND_END) {
-        float t = 3.5f - game.phaseT, a = Smooth(t / 0.25f);
-        bool drawn = game.roundWinner < 0, win = game.roundWinner == ally;
+        const float t = 3.5f - game.phaseT, a = Smooth(t / 0.25f);
+        const bool drawn = game.roundWinner < 0, win = game.roundWinner == ally;
         const char* word = drawn ? "DRAW" : (win ? "ROUND WON" : "ROUND LOST");
-        Color wc = drawn ? WHITE : (win ? ac : ec);
-        float h = 130 * a, top = cy - 45 - h / 2;
+        const Color wc = drawn ? WHITE : (win ? ac : ec);
+        const float h = 130 * a, top = cy - 45 - h / 2;
         DrawRectangle(0, (int)top, sw, (int)h, Fade({12, 14, 18, 255}, 0.82f));
         DrawRectangle(0, (int)top, sw, 3, wc);
         DrawRectangle(0, (int)(top + h) - 3, sw, 3, wc);
@@ -200,7 +200,7 @@ void DrawMatchHUD(int sw, int sh, float scopeA) {
 
     if (game.phase == PH_MATCH_END) {
         DrawRectangle(0, 0, sw, sh, {12, 14, 18, 200});
-        bool won = game.matchWinner == ally;
+        const bool won = game.matchWinner == ally;
         TextC(won ? "VICTORY" : "DEFEAT", cx, cy - 170, 64, won ? ac : ec);
         TextC(TextFormat("%d  -  %d", myScore, theirScore), cx, cy - 92, 36, WHITE);
         TextC(TextFormat("KILLS %d   DEATHS %d", me.kills, me.deaths), cx, cy - 44, 20, LIGHTGRAY);

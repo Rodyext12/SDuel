@@ -40,10 +40,10 @@ static void NetClientRoundReset() {
 }
 
 static void NetClientStart(Rd& r) {
-    int perTeam = r.u8(); bool ffa = r.u8(); int numTeams = r.u8(); int n = r.u8();
+    const int perTeam = r.u8(); const bool ffa = r.u8(); const int numTeams = r.u8(); const int n = r.u8();
     std::vector<Fighter> list(n);
     for (auto& f : list) { f.name = r.str(); f.team = r.u8(); f.remote = r.u8() ? 0 : -1; }
-    int mine = r.u8();
+    const int mine = r.u8();
     if (!r.ok || n <= 0 || mine >= n || numTeams <= 0) return;
     net.myFighter = mine;
     std::vector<Fighter> local(n);
@@ -64,25 +64,25 @@ static void NetClientStart(Rd& r) {
 }
 
 static void NetClientSnapshot(Rd& r) {
-    int phase = r.u8(); float phaseT = r.f32(), clock = r.f32(); int round = r.u8(); uint32_t sid = r.u32();
-    float hostT = r.f32();
-    int nt = r.u8();
+    const int phase = r.u8(); float phaseT = r.f32(), clock = r.f32(); const int round = r.u8(); const uint32_t sid = r.u32();
+    const float hostT = r.f32();
+    const int nt = r.u8();
     std::vector<int> sc(nt);
     for (auto& v : sc) v = r.u8();
-    int rw = r.u8() - 1, reason = r.u8(), mw = r.u8() - 1, n = r.u8();
+    const int rw = r.u8() - 1, reason = r.u8(), mw = r.u8() - 1, n = r.u8();
     if (!r.ok || n != (int)game.f.size() || nt != game.numTeams) return;
     std::vector<FState> st(n);
     std::vector<float> hp(n), fy(n);
     for (int i = 0; i < n; i++) { st[i] = ReadFighter(r); hp[i] = (float)r.u8(); fy[i] = r.f32(); }
     if (!r.ok) return;
     game.round = round; game.score = sc; game.roundClock = clock; game.phaseT = phaseT; game.roundWinner = rw; game.matchWinner = mw;
-    bool newRound = sid != net.lastSpawnId;
+    const bool newRound = sid != net.lastSpawnId;
     if (newRound) { net.lastSpawnId = sid; NetClientRoundReset(); }
     for (int i = 0; i < n; i++) {
-        int li = MapIdx(i);
+        const int li = MapIdx(i);
         Fighter& f = game.f[li];
         const FState& s = st[i];
-        bool alive = s.flags & 1;
+        const bool alive = s.flags & 1;
         if (li == 0) {   // me: the host only decides my health, death and spawn point
             if (newRound) { f.pos = s.pos; f.yaw = s.yaw; f.pitch = s.pitch; f.alive = alive; }
             if (hp[i] < f.hp && alive) game.damageFlash = 0.5f;
@@ -98,7 +98,7 @@ static void NetClientSnapshot(Rd& r) {
         }
     }
     if (phase != (int)game.phase) {
-        int old = game.phase;
+        const int old = game.phase;
         game.phase = (Phase)phase;
         if (old == PH_FREEZE && phase == PH_LIVE) game.bannerT = 2.2f;
         if (phase == PH_ROUND_END || phase == PH_MATCH_END) {
@@ -106,7 +106,7 @@ static void NetClientSnapshot(Rd& r) {
             if (rw >= 0 && rw == game.f[0].team) game.coinsEarned += 5;
         }
         if (phase == PH_MATCH_END) {
-            bool won = mw == game.f[0].team;
+            const bool won = mw == game.f[0].team;
             game.coinsEarned += won ? 100 : 30;
             profile.coins += game.coinsEarned;
             if (won) profile.wins++; else profile.losses++;
@@ -118,15 +118,15 @@ static void NetClientSnapshot(Rd& r) {
 }
 
 static void NetClientFeed(Rd& r) {
-    int k = r.u8(), v = r.u8(), weapon = r.u8();
-    bool head = r.u8();
+    const int k = r.u8(), v = r.u8(), weapon = r.u8();
+    const bool head = r.u8();
     if (!r.ok || k >= (int)game.f.size() || v >= (int)game.f.size()) return;
-    int lk = MapIdx(k), lv = MapIdx(v);
+    const int lk = MapIdx(k), lv = MapIdx(v);
     Fighter &a = game.f[lk], &vic = game.f[lv];
     game.feed.push_back({a.name, vic.name, a.team, vic.team, weapon ? W_KNIFE : W_SNIPER, head, 5.f});
     if (game.feed.size() > 6) game.feed.erase(game.feed.begin());
     if (vic.alive) {
-        Vector3 away = Vector3Subtract(vic.pos, a.pos);
+        const Vector3 away = Vector3Subtract(vic.pos, a.pos);
         vic.alive = false; vic.hp = 0; vic.deathT = 0; vic.sliding = false;
         vic.fallYaw = atan2f(away.x, away.z);
     }
@@ -147,7 +147,7 @@ void NetClientInterpolate(float dt) {
 
 // We're out of the game, one way or another. Go back to the Multiplayer tab and say why.
 static void ClientDropped(int reason) {
-    bool was = net.connected;
+    const bool was = net.connected;
     std::string why = net.rejectWhy;
     if (why.empty()) {
         switch (reason) {
@@ -187,7 +187,7 @@ void NetClientHandle(const transport::Event& e) {
             break;
         case S_ROOM: {
             net.perTeam = r.u8(); net.ffa = r.u8(); net.bots = r.u8(); r.u8();
-            int n = r.u8();
+            const int n = r.u8();
             net.members.clear();
             for (int k = 0; k < n; k++) net.members.push_back({0, r.str(), -1});
             if (!net.inRoom && r.ok) {

@@ -24,9 +24,9 @@ extern Profile profile;
 
 static const int COACH_MATCHES = 3, COACH_MIN_FLICKS = 5;
 
-void SaveProfile();
-void LoadProfile();
-bool CoachResult(float& rec);
+void        SaveProfile();
+void        LoadProfile();
+bool        CoachResult(float& rec);
 const Skin* EquippedSkin(int weapon);
 
 #endif

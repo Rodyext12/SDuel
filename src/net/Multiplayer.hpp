@@ -8,7 +8,7 @@
 
 enum MsgType : uint8_t { C_HELLO = 1, C_STATE, C_HIT, C_SHOT, S_ROOM, S_REJECT, S_START, S_SNAP, S_FEED, S_TRACER, S_TOROOM };
 
-static const int NET_VERSION = 4;  // bump when messages change, so old and new copies of the game refuse each other
+static const int NET_VERSION = 5;  // the message format. The full version check (game version + build) is in core/Version.hpp
 
 struct Wr {
     std::vector<uint8_t> b;
@@ -55,17 +55,17 @@ extern NetState net;
 // and both use this same layout.
 struct FState { Vector3 pos{}, vel{}; float yaw = 0, pitch = 0, eyeH = EYE_STAND; int flags = 0, weapon = 0; float scopeT = 0, swingT = 0, recoilT = 0, walkPhase = 0; };
 
-bool NetIsHost();
-bool NetIsClient();
-int NetCap();
+bool        NetIsHost();
+bool        NetIsClient();
+int         NetCap();
 std::string ModeName(int perTeam, bool ffa);
 std::string PlayerName();
-int MapIdx(int i);
-void SendAll(const Wr& w, bool reliable, int except = -1);
-void PackFighter(Wr& w, const Fighter& f);
-FState ReadFighter(Rd& r);
-void ApplyLook(Fighter& f, const FState& s);
-void NetLeave();
-void NetUpdate(float dt);
+int         MapIdx(int i);
+void        SendAll(const Wr& w, bool reliable, int except = -1);
+void        PackFighter(Wr& w, const Fighter& f);
+FState      ReadFighter(Rd& r);
+void        ApplyLook(Fighter& f, const FState& s);
+void        NetLeave();
+void        NetUpdate(float dt);
 
 #endif

@@ -3,10 +3,10 @@
 
 void DrawSkinPreview(const Skin* s, int weapon, Rectangle r) {
     const int CX = 48, CY = 8;
-    float cw = r.width / CX, ch = r.height / CY;
+    const float cw = r.width / CX, ch = r.height / CY;
     for (int x = 0; x < CX; x++)
         for (int y = 0; y < CY; y++) {
-            float u = x / float(CX - 1), v = y / float(CY - 1);
+            const float u = x / float(CX - 1), v = y / float(CY - 1);
             // Is this cell part of the weapon's outline?
             bool on;
             if (weapon == W_SNIPER) {
@@ -16,12 +16,12 @@ void DrawSkinPreview(const Skin* s, int weapon, Rectangle r) {
                      (y >= 3 && y <= 7 && x >= 38) ||                  // stock
                      (y >= 6 && x >= 22 && x <= 25);                    // mag
             } else {
-                float bladeTop = 2 + (1 - u) * 0;
+                const float bladeTop = 2 + (1 - u) * 0;
                 on = (x < 30 && y >= (int)bladeTop + (x < 6 ? (6 - x) / 2 : 0) && y <= 5) || (x >= 30 && x <= 31 && y >= 1 && y <= 6) ||
                      (x > 31 && y >= 3 && y <= 5);
             }
             if (!on) continue;
-            Color c = (weapon == W_SNIPER && ((y == 4 && x < 8) || (y >= 1 && y <= 2 && x >= 18 && x <= 30)))
+            const Color c = (weapon == W_SNIPER && ((y == 4 && x < 8) || (y >= 1 && y <= 2 && x >= 18 && x <= 30)))
                           ? Color{30, 30, 34, 255}
                       : (weapon == W_KNIFE && x > 31) ? Color{60, 45, 35, 255}
                       : SkinColorAt(s, weapon, 1 - u, v);
@@ -42,17 +42,17 @@ static bool PadPressed(int b) { return IsGamepadAvailable(0) && IsGamepadButtonP
 
 // The nearest clickable area in a direction (0 up, 1 down, 2 left, 3 right).
 static bool UiStep(int dir) {
-    Vector2 c = Center(uiFocus);
+    const Vector2 c = Center(uiFocus);
     float best = 1e9f;
     int pick = -1;
     for (int i = 0; i < (int)uiLast.size(); i++) {
         if (SameRect(uiLast[i], uiFocus)) continue;
-        Vector2 o = Center(uiLast[i]);
-        float dx = o.x - c.x, dy = o.y - c.y;
-        float along = dir == 0 ? -dy : dir == 1 ? dy : dir == 2 ? -dx : dx;
-        float side = (dir < 2) ? fabsf(dx) : fabsf(dy);
+        const Vector2 o = Center(uiLast[i]);
+        const float dx = o.x - c.x, dy = o.y - c.y;
+        const float along = dir == 0 ? -dy : dir == 1 ? dy : dir == 2 ? -dx : dx;
+        const float side = (dir < 2) ? fabsf(dx) : fabsf(dy);
         if (along <= 4) continue;           // not in that direction
-        float score = along + side * 2.5f;  // prefer things straight ahead over things off to the side
+        const float score = along + side * 2.5f;  // prefer things straight ahead over things off to the side
         if (score < best) { best = score; pick = i; }
     }
     if (pick < 0) return false;
@@ -65,8 +65,8 @@ void UiBeginFrame() {
     uiNow.clear();
     uiActivate = false;
     // Which input was used last?
-    bool cursorHidden = IsCursorHidden();
-    Vector2 md = GetMouseDelta();
+    const bool cursorHidden = IsCursorHidden();
+    const Vector2 md = GetMouseDelta();
     if (!cursorHidden && cursorHidden == uiCursorWasHidden && (fabsf(md.x) + fabsf(md.y) > 3 || IsMouseButtonPressed(MOUSE_BUTTON_LEFT))) uiPad = false;
     uiCursorWasHidden = cursorHidden;
     if (!IsGamepadAvailable(0)) { uiPad = false; return; }
@@ -77,14 +77,14 @@ void UiBeginFrame() {
     else if (PadPressed(GAMEPAD_BUTTON_LEFT_FACE_LEFT)) dir = 2;
     else if (PadPressed(GAMEPAD_BUTTON_LEFT_FACE_RIGHT)) dir = 3;
     // Left stick: one step when pushed, then repeats while held.
-    float sx = GetGamepadAxisMovement(0, GAMEPAD_AXIS_LEFT_X), sy = GetGamepadAxisMovement(0, GAMEPAD_AXIS_LEFT_Y);
-    int sdir = fabsf(sx) < 0.6f && fabsf(sy) < 0.6f ? -1 : fabsf(sy) > fabsf(sx) ? (sy < 0 ? 0 : 1) : (sx < 0 ? 2 : 3);
+    const float sx = GetGamepadAxisMovement(0, GAMEPAD_AXIS_LEFT_X), sy = GetGamepadAxisMovement(0, GAMEPAD_AXIS_LEFT_Y);
+    const int sdir = fabsf(sx) < 0.6f && fabsf(sy) < 0.6f ? -1 : fabsf(sy) > fabsf(sx) ? (sy < 0 ? 0 : 1) : (sx < 0 ? 2 : 3);
     uiRepeatT -= GetFrameTime();
     if (sdir < 0) uiStickDir = -1;
     else if (sdir != uiStickDir) { dir = sdir; uiStickDir = sdir; uiRepeatT = 0.35f; }
     else if (uiRepeatT <= 0) { dir = sdir; uiRepeatT = 0.12f; }
 
-    bool any = dir >= 0 || PadPressed(GAMEPAD_BUTTON_RIGHT_FACE_DOWN) || PadPressed(GAMEPAD_BUTTON_RIGHT_FACE_RIGHT) ||
+    const bool any = dir >= 0 || PadPressed(GAMEPAD_BUTTON_RIGHT_FACE_DOWN) || PadPressed(GAMEPAD_BUTTON_RIGHT_FACE_RIGHT) ||
                PadPressed(GAMEPAD_BUTTON_MIDDLE_RIGHT) || PadPressed(GAMEPAD_BUTTON_LEFT_TRIGGER_1) || PadPressed(GAMEPAD_BUTTON_RIGHT_TRIGGER_1);
     if (any) uiPad = true;
     if (!uiPad || uiLast.empty()) return;
@@ -110,20 +110,20 @@ bool UiFocused(Rectangle r) { return uiPad && uiHasFocus && SameRect(r, uiFocus)
 
 bool UiPick(Rectangle r) {
     uiNow.push_back(r);
-    bool mouse = !uiPad && CheckCollisionPointRec(GetMousePosition(), r) && IsMouseButtonPressed(MOUSE_BUTTON_LEFT);
+    const bool mouse = !uiPad && CheckCollisionPointRec(GetMousePosition(), r) && IsMouseButtonPressed(MOUSE_BUTTON_LEFT);
     return mouse || (UiFocused(r) && uiActivate);
 }
 
 bool Button(Rectangle r, const char* text, bool enabled, Color base) {
-    Vector2 m = GetMousePosition();
+    const Vector2 m = GetMousePosition();
     if (enabled) uiNow.push_back(r);
-    bool focused = enabled && UiFocused(r);
-    bool hover = enabled && ((!uiPad && CheckCollisionPointRec(m, r)) || focused);
-    Color c = !enabled ? Color{40, 40, 45, 255} : hover ? Shade(base, 1.4f) : base;
+    const bool focused = enabled && UiFocused(r);
+    const bool hover = enabled && ((!uiPad && CheckCollisionPointRec(m, r)) || focused);
+    const Color c = !enabled ? Color{40, 40, 45, 255} : hover ? Shade(base, 1.4f) : base;
     DrawRectangleRounded(r, 0.25f, 6, c);
     DrawRectangleRoundedLinesEx(r, 0.25f, 6, 2, hover ? WHITE : Shade(base, 1.8f));
-    int fs = 20;
-    int tw = MeasureText(text, fs);
+    const int fs = 20;
+    const int tw = MeasureText(text, fs);
     DrawText(text, (int)(r.x + (r.width - tw) / 2), (int)(r.y + (r.height - fs) / 2), fs, enabled ? WHITE : GRAY);
     if (focused) DrawRectangleRoundedLinesEx({r.x - 3, r.y - 3, r.width + 6, r.height + 6}, 0.25f, 6, 2, {255, 210, 90, 255});
     return (enabled && !uiPad && CheckCollisionPointRec(m, r) && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) || (focused && uiActivate);
@@ -146,9 +146,9 @@ void DrawSkinCard(const Skin& s, Rectangle r, bool selected, bool equipped) {
 
 void TextC(const char* t, float cx, float y, int fs, Color c, float spacing) {
     if (spacing < 0) spacing = fs / 10.f;
-    Font f = GetFontDefault();
-    Vector2 m = MeasureTextEx(f, t, (float)fs, spacing);
-    Color sh = Fade(BLACK, 0.55f * c.a / 255.f);
+    const Font f = GetFontDefault();
+    const Vector2 m = MeasureTextEx(f, t, (float)fs, spacing);
+    const Color sh = Fade(BLACK, 0.55f * c.a / 255.f);
     for (int k = 0; k < 4; k++)
         DrawTextEx(f, t, {cx - m.x / 2 + (k == 0 ? 1.f : k == 1 ? -1.f : 0.f), y + (k == 2 ? 1.f : k == 3 ? -1.f : 0.f)}, (float)fs, spacing, sh);
     DrawTextEx(f, t, {cx - m.x / 2 + 1.5f, y + 2}, (float)fs, spacing, sh);
@@ -163,7 +163,7 @@ bool TextBox(Rectangle r, std::string& s, int maxLen, int id, bool codeChars) {
         if (CheckCollisionPointRec(GetMousePosition(), r)) tbFocus = id;
         else if (tbFocus == id) tbFocus = 0;
     }
-    bool focus = tbFocus == id;
+    const bool focus = tbFocus == id;
     if (focus) {
         int c;
         while ((c = GetCharPressed()) > 0) if ((int)s.size() < maxLen && allowed(c)) s += (char)c;

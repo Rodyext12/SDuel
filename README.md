@@ -104,6 +104,11 @@ Open **Tab, then Multiplayer**.
 - **Security**: Steam encrypts every packet, and every player is a signed-in Steam account. The host only accepts
   packets from players in its Steam lobby. The host also checks what players send: no moving during the countdown,
   no teleporting, no shooting faster than the rifle allows.
+- **Same version only**: every copy knows its game version (`GAME_VERSION` in `src/core/Version.hpp`) and the Git
+  commit it was built from (filled in automatically on every build). The games list marks games on a different version
+  and won't let you join them, and the host turns away anyone whose version doesn't match, saying who has which. Your
+  version is shown in the Multiplayer and Settings tabs. If you and a friend can't join each other, both pull the latest
+  code and rebuild. A copy built without Git (from a zip) only compares `GAME_VERSION`.
 - **App ID 480**: while the game isn't on the Steam store it uses Valve's public test app, "Spacewar". That's why
   Steam shows you as playing Spacewar. `steam_appid.txt` next to the .exe holds the number. If you ever put the game
   on Steam, set your own App ID with `-DSTEAM_APP_ID=...` (or edit the default in `CMakeLists.txt`).

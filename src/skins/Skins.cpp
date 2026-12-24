@@ -25,40 +25,40 @@ int SellValue(const Skin& s) { return (int)(RARITY_VALUE[CATALOG[s.cat].rarity] 
 Color SkinColorAt(const Skin* s, int weapon, float u, float v) {
     if (!s) return weapon == W_SNIPER ? Color{55, 58, 62, 255} : Color{38, 40, 44, 255};
     const SkinDef& d = CATALOG[s->cat];
-    uint32_t seed = (uint32_t)s->pattern;
+    const uint32_t seed = (uint32_t)s->pattern;
     Color c;
     switch (d.style) {
         case STRIPES: {
-            float freq = 3.f + seed % 6;
-            float tilt = (hashf(seed, 1, 2) - 0.5f) * 2.f;
-            float t = u * freq + v * tilt + hashf(seed, 3, 4);
+            const float freq = 3.f + seed % 6;
+            const float tilt = (hashf(seed, 1, 2) - 0.5f) * 2.f;
+            const float t = u * freq + v * tilt + hashf(seed, 3, 4);
             c = ((int)floorf(t) % 2 == 0) ? d.base : d.accent;
         } break;
         case CAMO: {
-            int cx = (int)(u * 14), cy = (int)(v * 4);
-            float n = hashf(seed, cx / 2, cy) * 0.6f + hashf(seed + 7, cx, cy) * 0.4f;
+            const int cx = (int)(u * 14), cy = (int)(v * 4);
+            const float n = hashf(seed, cx / 2, cy) * 0.6f + hashf(seed + 7, cx, cy) * 0.4f;
             c = n < 0.45f ? d.base : (n < 0.8f ? d.accent : Shade(d.accent, 0.6f));
         } break;
         case FADE: {
-            float off = hashf(seed, 9, 9) * 0.6f - 0.3f;
-            float t = u + off + 0.15f * sinf(v * 6.f + seed);
+            const float off = hashf(seed, 9, 9) * 0.6f - 0.3f;
+            const float t = u + off + 0.15f * sinf(v * 6.f + seed);
             c = Mix(d.base, d.accent, t);
         } break;
         default: {  // GEOMETRIC
-            int cx = (int)(u * 10), cy = (int)(v * 3);
-            int k = (cx + cy * 2 + (int)(seed % 3)) % 3;
+            const int cx = (int)(u * 10), cy = (int)(v * 3);
+            const int k = (cx + cy * 2 + (int)(seed % 3)) % 3;
             c = k == 0 ? d.base : (k == 1 ? d.accent : Shade(d.base, 0.5f));
         } break;
     }
     // Worn skins get duller, and get grey scratches.
-    float scratch = hashf(seed, (uint32_t)(u * 60), (uint32_t)(v * 20));
+    const float scratch = hashf(seed, (uint32_t)(u * 60), (uint32_t)(v * 20));
     if (scratch < s->wear * 0.55f) c = Mix(c, Color{150, 150, 150, 255}, 0.75f);
     return Shade(c, 1.0f - s->wear * 0.35f);
 }
 
 Skin RollSkin(int weapon) {
-    int r = irand(0, 999);
-    Rarity rar = r < 700 ? COMMON : r < 920 ? RARE : r < 990 ? EPIC : LEGENDARY;
+    const int r = irand(0, 999);
+    const Rarity rar = r < 700 ? COMMON : r < 920 ? RARE : r < 990 ? EPIC : LEGENDARY;
     std::vector<int> pool;
     for (int i = 0; i < CATALOG_N; i++)
         if (CATALOG[i].weapon == weapon && CATALOG[i].rarity == rar) pool.push_back(i);
@@ -77,7 +77,7 @@ Skin RollSkin(int weapon) {
 static uint32_t CodeChecksum(int cat, int pat, int wearI) { return hash3(cat * 31 + 7, pat * 17 + 3, wearI) % 100000; }
 
 std::string MakeTradeCode(const Skin& s) {
-    int w = (int)roundf(s.wear * 10000);
+    const int w = (int)roundf(s.wear * 10000);
     char buf[64];
     snprintf(buf, sizeof buf, "SD1-%d-%d-%d-%u", s.cat, s.pattern, w, CodeChecksum(s.cat, s.pattern, w));
     return buf;

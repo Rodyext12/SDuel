@@ -43,10 +43,10 @@ static void CheckRoundEnd() {
     game.roundReason = ReasonText(winner, game.reasonCode);
     if (profile.difficulty == 3 && !NetIsHost()) {
         // Adaptive: bots get sharper when you win rounds and get kills, and ease off when you struggle.
-        bool won = winner >= 0 && winner == game.f[0].team;
-        float perf = (float)game.roundKills - (game.f[0].alive ? 0.f : 1.f);
-        float delta = 0.035f * perf + (winner < 0 ? 0.f : (won ? 0.03f : -0.03f));
-        float before = profile.botSkill;
+        const bool won = winner >= 0 && winner == game.f[0].team;
+        const float perf = (float)game.roundKills - (game.f[0].alive ? 0.f : 1.f);
+        const float delta = 0.035f * perf + (winner < 0 ? 0.f : (won ? 0.03f : -0.03f));
+        const float before = profile.botSkill;
         profile.botSkill = Clamp(profile.botSkill + delta, 0.05f, 0.95f);
         game.skillDelta += profile.botSkill - before;
     }
@@ -57,7 +57,7 @@ static void CheckRoundEnd() {
     if (winner >= 0 && game.score[winner] >= TEAM_TARGET_SCORE) {
         game.matchWinner = winner;
         game.phase = PH_MATCH_END;
-        bool won = winner == game.f[0].team;
+        const bool won = winner == game.f[0].team;
         game.coinsEarned += won ? 100 : 30;
         profile.coins += game.coinsEarned;
         if (won) profile.wins++; else profile.losses++;
@@ -71,8 +71,8 @@ static void CheckRoundEnd() {
 }
 
 void UpdateMatch(float dt) {
-    bool paused = game.menu == MENU_PAUSE;
-    bool padB = paused && IsGamepadAvailable(0) && IsGamepadButtonPressed(0, GAMEPAD_BUTTON_RIGHT_FACE_RIGHT);
+    const bool paused = game.menu == MENU_PAUSE;
+    const bool padB = paused && IsGamepadAvailable(0) && IsGamepadButtonPressed(0, GAMEPAD_BUTTON_RIGHT_FACE_RIGHT);
     if (IsKeyPressed(KEY_ESCAPE) || padB || (IsGamepadAvailable(0) && IsGamepadButtonPressed(0, GAMEPAD_BUTTON_MIDDLE_RIGHT))) {
         if (game.phase != PH_MATCH_END) {
             game.menu = paused ? MENU_NONE : MENU_PAUSE;
@@ -83,7 +83,7 @@ void UpdateMatch(float dt) {
     if (game.phase == PH_MATCH_END) return;
     // Offline, the pause menu stops the game. Online it can't: the host runs the match for everyone, so
     // the match keeps going and only your own controls stop while the menu is open.
-    bool online = NetIsHost() || NetIsClient();
+    const bool online = NetIsHost() || NetIsClient();
     if (paused && !online) return;
 
     game.hitMarkerT = std::max(0.f, game.hitMarkerT - dt);
@@ -99,7 +99,7 @@ void UpdateMatch(float dt) {
     for (auto& fi : game.feed) fi.t -= dt;
     game.feed.erase(std::remove_if(game.feed.begin(), game.feed.end(), [](const FeedItem& x) { return x.t <= 0; }), game.feed.end());
 
-    bool frozen = game.phase == PH_FREEZE;
+    const bool frozen = game.phase == PH_FREEZE;
     if (NetIsClient()) {  // the host runs the clock; just count down smoothly between updates
         game.phaseT -= dt;
         if (game.phase == PH_LIVE) game.roundClock -= dt;
@@ -120,7 +120,7 @@ void UpdateMatch(float dt) {
     } else if (!paused && !game.inputBlocked && game.deathCamT <= 0 && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
         // Click to switch who you're watching
         for (size_t k = 1; k <= game.f.size(); k++) {
-            int idx = (game.spectate + (int)k) % (int)game.f.size();
+            const int idx = (game.spectate + (int)k) % (int)game.f.size();
             if (game.f[idx].alive) { game.spectate = idx; break; }
         }
     }
@@ -141,9 +141,9 @@ void UpdateMatch(float dt) {
             Fighter &a = game.f[i], &b = game.f[j];
             if (!a.alive || !b.alive) continue;
             Vector3 d = Vector3Subtract(a.pos, b.pos); d.y = 0;
-            float l = Vector3Length(d);
+            const float l = Vector3Length(d);
             if (l < 0.7f && l > 1e-4f) {
-                Vector3 push = Vector3Scale(d, (0.7f - l) / l * 0.5f);
+                const Vector3 push = Vector3Scale(d, (0.7f - l) / l * 0.5f);
                 a.pos = Vector3Add(a.pos, push); b.pos = Vector3Subtract(b.pos, push);
             }
         }

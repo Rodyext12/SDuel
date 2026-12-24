@@ -1,4 +1,5 @@
 #include "Multiplayer.hpp"
+#include "../core/Version.hpp"
 #include "net_transport.hpp"
 #include "../game/Game.hpp"
 #include "Client.hpp"
@@ -21,12 +22,12 @@ std::string ModeName(int perTeam, bool ffa) { return ffa ? "FREE FOR ALL" : Text
 
 std::string PlayerName() {
     if (!profile.name.empty()) return profile.name;
-    std::string s = transport::SteamName();
+    const std::string s = transport::SteamName();
     return s.empty() ? "Player" : s;
 }
 
 // On a client, my fighter is swapped with slot 0 so the rest of the code can treat game.f[0] as "me".
-int MapIdx(int i) { int m = net.myFighter; return i == m ? 0 : (i == 0 ? m : i); }
+int MapIdx(int i) { const int m = net.myFighter; return i == m ? 0 : (i == 0 ? m : i); }
 
 void SendAll(const Wr& w, bool reliable, int except) {
     for (auto& m : net.members) if (m.peer > 0 && m.peer != except) transport::Send(m.peer, w.b, reliable);
@@ -53,14 +54,14 @@ void ApplyLook(Fighter& f, const FState& s) {
 
 void NetLeave() {
     transport::Close();
-    std::vector<transport::Found> keep = net.games;
+    const std::vector<transport::Found> keep = net.games;
     net = NetState{};
     net.games = keep;  // keep the games list on screen
 }
 
 // Steam handed us a lobby to join (a friend's "Join Game", or an accepted invite).
 static void HandleJoinRequest() {
-    uint64_t id = transport::TakeJoinRequest();
+    const uint64_t id = transport::TakeJoinRequest();
     if (!id) return;
     if (net.inMatch || game.screen != SCR_LOBBY) { Toast("Finish this match first, then join from the Multiplayer tab."); return; }
     NetJoin(id, "your friend's game");
@@ -90,7 +91,7 @@ void NetUpdate(float dt) {
         if (net.mode == 0) break;
     }
     if (net.mode == 1) {
-        int st = transport::HostState();
+        const int st = transport::HostState();
         if (st == transport::HOST_FAILED) {
             NetLeave();
             net.status = "Couldn't create the game on Steam. Check that Steam is online, then try again.";
@@ -100,7 +101,8 @@ void NetUpdate(float dt) {
         net.infoT -= dt;
         if (st == transport::HOST_READY && net.infoT <= 0) {
             net.infoT = 1.f;
-            transport::LobbyInfo info{PlayerName(), ModeName(net.perTeam, net.ffa), (int)net.members.size(), NetCap(), net.inMatch};
+            const transport::LobbyInfo info{PlayerName(), ModeName(net.perTeam, net.ffa), (int)net.members.size(), NetCap(), net.inMatch,
+                                            GAME_VERSION, SD_BUILD_ID};
             transport::SetLobbyInfo(info, !net.inMatch && (int)net.members.size() < NetCap());
         }
         net.sendT += dt;
@@ -115,7 +117,15 @@ void NetUpdate(float dt) {
         // Say hello again until the host lets us into the room (the first one can arrive too early).
         if (net.connected && !net.inRoom) {
             net.helloT -= dt;
-            if (net.helloT <= 0) { net.helloT = 1.5f; Wr w(C_HELLO); w.u8(NET_VERSION); w.str(PlayerName()); transport::Send(0, w.b, true); }
+            if (net.helloT <= 0) {
+                net.helloT = 1.5f;
+                Wr w(C_HELLO);
+                w.u8(NET_VERSION);
+                w.str(PlayerName());
+                w.str(GAME_VERSION);  // checked by the host: both players need the same version
+                w.str(SD_BUILD_ID);
+                transport::Send(0, w.b, true);
+            }
         }
         net.sendT += dt;
         if (net.inMatch && net.sendT >= 1.f / 30.f) {

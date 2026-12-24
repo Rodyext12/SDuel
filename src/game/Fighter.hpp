@@ -58,8 +58,8 @@ Vector3 Forward(float yaw, float pitch);
 Vector3 FlatForward(float yaw);
 Vector3 FlatRight(float yaw);
 Vector3 EyePos(const Fighter& f);
-float PoseLean(const Fighter& p);
+float   PoseLean(const Fighter& p);
 Vector3 HeadPos(const Fighter& p);
-void MoveFighter(Fighter& f, Vector3 wish, bool jump, bool crouch, float dt);
+void    MoveFighter(Fighter& f, Vector3 wish, bool jump, bool crouch, float dt);
 
 #endif

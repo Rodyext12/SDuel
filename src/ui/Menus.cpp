@@ -1,4 +1,5 @@
 #include "Menus.hpp"
+#include "../core/Version.hpp"
 #include "../game/PlayerInput.hpp"
 #include "../game/Game.hpp"
 #include "../range/Range.hpp"
@@ -11,11 +12,11 @@ void DrawHubTabs(int sw) {
     DrawText("SNIPER DUELS", 30, 22, 34, {255, 200, 60, 255});
     DrawText(TextFormat("Coins: %d", profile.coins), sw - 220, 30, 26, GOLD);
     const char* tabs[] = {"CASES", "INVENTORY", "MULTIPLAYER", "SETTINGS"};
-    Menu ids[] = {MENU_HUB_CASES, MENU_HUB_INV, MENU_HUB_MP, MENU_HUB_SETTINGS};
+    const Menu ids[] = {MENU_HUB_CASES, MENU_HUB_INV, MENU_HUB_MP, MENU_HUB_SETTINGS};
     int cur = 0;
     for (int i = 0; i < 4; i++) if (game.menu == ids[i]) cur = i;
     for (int i = 0; i < 4; i++) {
-        Rectangle r{340.f + i * 170, 20, 160, 44};
+        const Rectangle r{340.f + i * 170, 20, 160, 44};
         if (Button(r, tabs[i], true, game.menu == ids[i] ? Color{90, 70, 30, 255} : Color{45, 50, 70, 255})) game.menu = ids[i];
     }
     if (UiTabLeft()) game.menu = ids[(cur + 3) % 4];   // LB / RB flip through the tabs
@@ -26,7 +27,7 @@ void DrawHubTabs(int sw) {
 void MenuCases(int sw, int sh) {
     const int COST = 150;
     for (int w = 0; w < 2; w++) {
-        Rectangle box{60.f + w * (sw / 2.f - 30), 110, sw / 2.f - 90, 250};
+        const Rectangle box{60.f + w * (sw / 2.f - 30), 110, sw / 2.f - 90, 250};
         DrawRectangleRounded(box, 0.06f, 6, {28, 30, 45, 255});
         DrawText(w == 0 ? "SNIPER CASE" : "KNIFE CASE", (int)box.x + 20, (int)box.y + 16, 28, WHITE);
         int y = (int)box.y + 60;
@@ -46,11 +47,11 @@ void MenuCases(int sw, int sh) {
             SaveProfile();
         }
     }
-    Rectangle res{sw / 2.f - 260, 390, 520, (float)sh - 420};
+    const Rectangle res{sw / 2.f - 260, 390, 520, (float)sh - 420};
     if (game.caseRollT >= 0) {
         game.caseRollT += GetFrameTime();
         // Flicker through random skins, slowing down, then reveal.
-        float dur = 2.2f;
+        const float dur = 2.2f;
         if (game.caseRollT < dur) {
             static Skin flick{}; static float next = 0;
             if (game.caseRollT >= next) { flick = RollSkin(game.caseWeapon); next = game.caseRollT + 0.04f + game.caseRollT * game.caseRollT * 0.05f; }
@@ -85,16 +86,16 @@ void MenuInventory(int sw, int sh) {
         else Toast("No valid trade code on clipboard");
     }
     const int cols = std::max(1, (sw - 420) / 230);
-    float cardW = 220, cardH = 100;
-    Rectangle area{30, 130, (float)cols * 230, (float)sh - 150};
-    float wheel = GetMouseWheelMove();
+    const float cardW = 220, cardH = 100;
+    const Rectangle area{30, 130, (float)cols * 230, (float)sh - 150};
+    const float wheel = GetMouseWheelMove();
     if (CheckCollisionPointRec(GetMousePosition(), area)) game.invScroll -= wheel * 60;
-    int rows = ((int)inv.size() + cols - 1) / cols;
+    const int rows = ((int)inv.size() + cols - 1) / cols;
     game.invScroll = Clamp(game.invScroll, 0, std::max(0.f, rows * 110.f - area.height));
     BeginScissorMode((int)area.x, (int)area.y, (int)area.width, (int)area.height);
     for (int i = 0; i < (int)inv.size(); i++) {
-        Rectangle r{area.x + (i % cols) * 230, area.y + (i / cols) * 110 - game.invScroll, cardW, cardH};
-        bool eq = profile.equipped[CATALOG[inv[i].cat].weapon] == i;
+        const Rectangle r{area.x + (i % cols) * 230, area.y + (i / cols) * 110 - game.invScroll, cardW, cardH};
+        const bool eq = profile.equipped[CATALOG[inv[i].cat].weapon] == i;
         DrawSkinCard(inv[i], r, game.invSel == i, eq);
         if (UiFocused(r)) {
             DrawRectangleRoundedLinesEx({r.x - 3, r.y - 3, r.width + 6, r.height + 6}, 0.1f, 6, 2, {255, 210, 90, 255});
@@ -102,19 +103,19 @@ void MenuInventory(int sw, int sh) {
             if (r.y < area.y) game.invScroll -= area.y - r.y;
             if (r.y + r.height > area.y + area.height) game.invScroll += r.y + r.height - (area.y + area.height);
         }
-        bool visible = r.y + r.height > area.y && r.y < area.y + area.height;
+        const bool visible = r.y + r.height > area.y && r.y < area.y + area.height;
         if (visible && UiPick(r) && (UiPadMode() || CheckCollisionPointRec(GetMousePosition(), area))) game.invSel = i;
     }
     EndScissorMode();
     if (inv.empty()) DrawText("No skins yet. Win matches for coins and open cases!", 40, 150, 20, GRAY);
 
     // Right-hand panel with the selected skin's details
-    Rectangle det{(float)sw - 370, 130, 340, (float)sh - 150};
+    const Rectangle det{(float)sw - 370, 130, 340, (float)sh - 150};
     DrawRectangleRounded(det, 0.04f, 6, {28, 30, 45, 255});
     if (game.invSel >= 0 && game.invSel < (int)inv.size()) {
-        Skin s = inv[game.invSel];
+        const Skin s = inv[game.invSel];
         const SkinDef& d = CATALOG[s.cat];
-        int w = d.weapon;
+        const int w = d.weapon;
         DrawText(d.name, (int)det.x + 16, (int)det.y + 14, 26, RARITY_COLOR[d.rarity]);
         DrawSkinPreview(&s, w, {det.x + 16, det.y + 54, det.width - 32, 70});
         int y = (int)det.y + 140;
@@ -123,13 +124,13 @@ void MenuInventory(int sw, int sh) {
         DrawText(TextFormat("Condition: %s", ConditionName(s.wear)), (int)det.x + 16, y, 18, WHITE); y += 26;
         DrawText(TextFormat("Wear:      %.4f", s.wear), (int)det.x + 16, y, 18, WHITE); y += 26;
         DrawText(TextFormat("Pattern:   #%d", s.pattern), (int)det.x + 16, y, 18, WHITE); y += 40;
-        bool eq = profile.equipped[w] == game.invSel;
+        const bool eq = profile.equipped[w] == game.invSel;
         if (Button({det.x + 16, (float)y, det.width - 32, 40}, eq ? "Unequip" : "Equip", true, {40, 80, 130, 255})) {
             profile.equipped[w] = eq ? -1 : game.invSel; SaveProfile();
         }
         y += 50;
         auto removeSel = [&]() {
-            int idx = game.invSel;
+            const int idx = game.invSel;
             inv.erase(inv.begin() + idx);
             for (int k = 0; k < 2; k++) {
                 if (profile.equipped[k] == idx) profile.equipped[k] = -1;
@@ -144,7 +145,7 @@ void MenuInventory(int sw, int sh) {
         }
         y += 50;
         if (Button({det.x + 16, (float)y, det.width - 32, 40}, "Trade away (copy code)", true, {90, 40, 110, 255})) {
-            std::string code = MakeTradeCode(s);
+            const std::string code = MakeTradeCode(s);
             SetClipboardText(code.c_str());
             removeSel();
             Toast("Code copied: " + code + "  - send it to your friend");
@@ -165,10 +166,10 @@ static void DrawStickDrift(int x, int y) {
     }
     const float R = 34;
     for (int side = 0; side < 2; side++) {
-        Vector2 c{x + 40.f + side * 120.f, y + 44.f};
-        Vector2 raw = PadStickRaw(side == 1);
-        float len = sqrtf(raw.x * raw.x + raw.y * raw.y);
-        bool ignored = len <= profile.deadzone;
+        const Vector2 c{x + 40.f + side * 120.f, y + 44.f};
+        const Vector2 raw = PadStickRaw(side == 1);
+        const float len = sqrtf(raw.x * raw.x + raw.y * raw.y);
+        const bool ignored = len <= profile.deadzone;
         DrawCircleV(c, R, {36, 40, 58, 255});
         DrawCircleV(c, R * profile.deadzone, {80, 70, 40, 255});
         DrawCircleLinesV(c, R * profile.deadzone, {255, 200, 60, 200});
@@ -202,6 +203,7 @@ void MenuSettings(int sw) {
     DrawStickDrift(x, y);
     y += 104;
     DrawText(TextFormat("Record: %d wins / %d losses", profile.wins, profile.losses), x, y, 22, LIGHTGRAY);
+    DrawText(TextFormat("Game version %s", VersionString().c_str()), x + 420, y + 6, 14, GRAY);
     y += 60;
     const char* help =
         "CONTROLS\n"
@@ -214,9 +216,9 @@ void MenuSettings(int sw) {
     DrawText(help, x, y, 20, LIGHTGRAY);
 
     // Sensitivity coach panel
-    Rectangle box{sw / 2.f + 40, 110, sw / 2.f - 80, 400};
+    const Rectangle box{sw / 2.f + 40, 110, sw / 2.f - 80, 400};
     DrawRectangleRounded(box, 0.05f, 6, {28, 30, 45, 255});
-    int bx = (int)box.x + 20, by2 = (int)box.y + 16;
+    const int bx = (int)box.x + 20, by2 = (int)box.y + 16;
     DrawText("SENSITIVITY COACH", bx, by2, 24, {170, 200, 255, 255});
     DrawText("Play matches normally. Each time you flick onto an enemy, the coach\n"
              "checks whether you overshot or undershot, then recommends a sensitivity.",
@@ -226,7 +228,7 @@ void MenuSettings(int sw) {
              bx, by2 + 84, 18, WHITE);
     float rec;
     if (CoachResult(rec)) {
-        float diff = (profile.sens / rec - 1.f) * 100.f;  // + means you overshoot
+        const float diff = (profile.sens / rec - 1.f) * 100.f;  // + means you overshoot
         const char* verdict = fabsf(diff) < 5.f ? "Your sensitivity is already a great fit."
                               : diff > 0       ? TextFormat("You overshoot targets by about %.0f%%.", diff)
                                                : TextFormat("You undershoot targets by about %.0f%%.", -diff);
@@ -258,7 +260,7 @@ void MenuSettings(int sw) {
 // Esc / Start in the lobby.
 void MenuLobbyPause(int sw, int sh) {
     DrawRectangle(0, 0, sw, sh, {0, 0, 0, 170});
-    float cx = sw / 2.f, cy = sh / 2.f;
+    const float cx = sw / 2.f, cy = sh / 2.f;
     TextC("PAUSED", cx, cy - 170, 50, WHITE);
     if (Button({cx - 140, cy - 90, 280, 50}, "Resume")) { game.menu = MENU_NONE; DisableCursor(); }
     if (Button({cx - 140, cy - 30, 280, 50}, "Cases & Inventory")) game.menu = MENU_HUB_CASES;

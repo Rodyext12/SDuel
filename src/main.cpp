@@ -26,7 +26,7 @@
 // the cursor and ignores input; in a match it also opens the pause menu, so you come back to that.
 static void HandleSteamOverlay() {
     static bool hadCursorLocked = false;
-    bool open = transport::OverlayActive();
+    const bool open = transport::OverlayActive();
     if (open == game.inputBlocked) return;
     game.inputBlocked = open;
     if (open) {
@@ -48,8 +48,8 @@ int main() {
     GoToLobby();
 
     while (!WindowShouldClose() && !game.quit) {
-        float dt = std::min(GetFrameTime(), 0.05f);
-        int sw = GetScreenWidth(), sh = GetScreenHeight();
+        const float dt = std::min(GetFrameTime(), 0.05f);
+        const int sw = GetScreenWidth(), sh = GetScreenHeight();
 
         UiBeginFrame();  // controller navigation for menus
         NetUpdate(dt);
@@ -59,14 +59,14 @@ int main() {
         else UpdateMatch(dt);
 
         // Camera: first person, death cam, or spectating
-        bool firstPerson = game.screen == SCR_LOBBY || game.f[0].alive;
+        const bool firstPerson = game.screen == SCR_LOBBY || game.f[0].alive;
         Camera3D cam{};
         cam.up = {0, 1, 0};
         cam.projection = CAMERA_PERSPECTIVE;
         cam.fovy = 75.f;
         if (firstPerson) {
-            Fighter& me = game.f[0];
-            Vector3 fwd = Forward(me.yaw, me.pitch + (game.screen != SCR_LOBBY ? view.punch : 0.f));
+            const Fighter& me = game.f[0];
+            const Vector3 fwd = Forward(me.yaw, me.pitch + (game.screen != SCR_LOBBY ? view.punch : 0.f));
             cam.position = EyePos(me);
             cam.target = Vector3Add(cam.position, fwd);
             if (game.screen != SCR_LOBBY) {
@@ -77,12 +77,12 @@ int main() {
             }
         } else if (game.deathCamT > 0 && game.killerId >= 0) {
             // Death cam: pull back from your body and turn toward whoever got you.
-            Fighter& me = game.f[0];
-            Fighter& k = game.f[game.killerId];
+            const Fighter& me = game.f[0];
+            const Fighter& k = game.f[game.killerId];
             Vector3 toK = Vector3Subtract(k.pos, me.pos);
             toK.y = 0;
             toK = Vector3Length(toK) > 0.01f ? Vector3Normalize(toK) : FlatForward(me.yaw);
-            float t = 1.f - game.deathCamT / 2.2f;
+            const float t = 1.f - game.deathCamT / 2.2f;
             cam.position = Vector3Add(me.pos, Vector3Add(Vector3Scale(toK, -2.5f - t), {0, 2.2f + t, 0}));
             cam.target = Vector3Lerp(Vector3Add(me.pos, {0, 0.5f, 0}), EyePos(k), Smooth(t * 1.5f));
         } else {
@@ -94,7 +94,7 @@ int main() {
                     for (size_t i = 0; i < game.f.size(); i++) if (game.f[i].alive) { game.spectate = (int)i; break; }
             }
             if (game.spectate >= 0) {
-                Fighter& v = game.f[game.spectate];
+                const Fighter& v = game.f[game.spectate];
                 cam.position = Vector3Add(EyePos(v), Vector3Add(Vector3Scale(FlatForward(v.yaw), -3.f), {0, 0.8f, 0}));
                 cam.target = Vector3Add(EyePos(v), Vector3Scale(Forward(v.yaw, v.pitch), 10.f));
             } else {
@@ -142,9 +142,9 @@ int main() {
             for (size_t i = 1; i < game.f.size(); i++) {
                 const Fighter& o = game.f[i];
                 if (!o.alive || game.ffa || o.team != game.f[0].team) continue;
-                Vector3 hp = {o.pos.x, o.pos.y + 2.1f, o.pos.z};
+                const Vector3 hp = {o.pos.x, o.pos.y + 2.1f, o.pos.z};
                 if (Vector3DotProduct(Vector3Subtract(hp, cam.position), Vector3Subtract(cam.target, cam.position)) <= 0) continue;
-                Vector2 s = GetWorldToScreen(hp, cam);
+                const Vector2 s = GetWorldToScreen(hp, cam);
                 TextC(o.name.c_str(), s.x, s.y, 14, Shade(TeamColor(o.team), 1.35f));
             }
             if (firstPerson) {
@@ -160,7 +160,7 @@ int main() {
         }
         if (game.toastT > 0) {
             game.toastT -= GetFrameTime();
-            int tw = MeasureText(game.toast.c_str(), 20);
+            const int tw = MeasureText(game.toast.c_str(), 20);
             DrawRectangle(sw / 2 - tw / 2 - 14, sh - 110, tw + 28, 36, {0, 0, 0, 200});
             DrawText(game.toast.c_str(), sw / 2 - tw / 2, sh - 102, 20, WHITE);
         }
