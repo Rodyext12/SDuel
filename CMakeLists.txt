@@ -17,33 +17,47 @@ FetchContent_Declare(raylib
   GIT_TAG 5.5
   GIT_SHALLOW TRUE)
 
-# ENet: reliable UDP networking for multiplayer
-FetchContent_Declare(enet
-  GIT_REPOSITORY https://github.com/lsalzman/enet.git
-  GIT_TAG v1.3.18
-  GIT_SHALLOW TRUE)
+FetchContent_MakeAvailable(raylib)
 
-# miniupnpc: asks the host's router to open the game port (UPnP)
-set(UPNPC_BUILD_STATIC ON CACHE BOOL "" FORCE)
-set(UPNPC_BUILD_SHARED OFF CACHE BOOL "" FORCE)
-set(UPNPC_BUILD_TESTS OFF CACHE BOOL "" FORCE)
-set(UPNPC_BUILD_SAMPLE OFF CACHE BOOL "" FORCE)
-set(UPNPC_NO_INSTALL ON CACHE BOOL "" FORCE)
-FetchContent_Declare(miniupnpc
-  GIT_REPOSITORY https://github.com/miniupnp/miniupnp.git
-  GIT_TAG miniupnpc_2_3_3
-  GIT_SHALLOW TRUE
-  SOURCE_SUBDIR miniupnpc)
+# --- Steamworks SDK (online play) ---
+# Valve's license doesn't let us download it automatically, so it has to be on your PC. Either:
+#   - unzip it so this exists: steamworks_sdk/sdk/public/steam/steam_api.h   (next to this file), or
+#   - leave the steamworks_sdk_XXX.zip in this folder or the folder above it, and it gets unzipped for you.
+set(STEAMWORKS_DIR "${CMAKE_SOURCE_DIR}/steamworks_sdk/sdk")
+if(NOT EXISTS "${STEAMWORKS_DIR}/public/steam/steam_api.h")
+  file(GLOB _sdk_zips "${CMAKE_SOURCE_DIR}/steamworks_sdk*.zip" "${CMAKE_SOURCE_DIR}/../steamworks_sdk*.zip")
+  if(_sdk_zips)
+    list(SORT _sdk_zips)
+    list(GET _sdk_zips -1 _sdk_zip)   # the newest version if there are several
+    message(STATUS "Unzipping ${_sdk_zip} into steamworks_sdk/")
+    file(ARCHIVE_EXTRACT INPUT "${_sdk_zip}" DESTINATION "${CMAKE_SOURCE_DIR}/steamworks_sdk")
+  endif()
+endif()
+if(NOT EXISTS "${STEAMWORKS_DIR}/public/steam/steam_api.h")
+  message(FATAL_ERROR "Steamworks SDK not found. Download it from partner.steamgames.com and unzip it so that "
+                      "steamworks_sdk/sdk/public/steam/steam_api.h exists next to CMakeLists.txt.")
+endif()
 
-# Monocypher: small, audited crypto library used to encrypt all multiplayer traffic
-FetchContent_Declare(monocypher
-  GIT_REPOSITORY https://github.com/LoupVaillant/Monocypher.git
-  GIT_TAG 4.0.2
-  GIT_SHALLOW TRUE)
+set(_steam_bin "${STEAMWORKS_DIR}/redistributable_bin")
+if(WIN32)
+  if(CMAKE_SIZEOF_VOID_P EQUAL 8)
+    set(STEAM_LIB "${_steam_bin}/win64/steam_api64.lib")
+    set(STEAM_DLL "${_steam_bin}/win64/steam_api64.dll")
+  else()
+    set(STEAM_LIB "${_steam_bin}/steam_api.lib")
+    set(STEAM_DLL "${_steam_bin}/steam_api.dll")
+  endif()
+elseif(APPLE)
+  set(STEAM_LIB "${_steam_bin}/osx/libsteam_api.dylib")
+  set(STEAM_DLL "${STEAM_LIB}")
+else()
+  set(STEAM_LIB "${_steam_bin}/linux64/libsteam_api.so")
+  set(STEAM_DLL "${STEAM_LIB}")
+endif()
 
-FetchContent_MakeAvailable(raylib enet miniupnpc monocypher)
-add_library(monocypher STATIC ${monocypher_SOURCE_DIR}/src/monocypher.c)
-target_include_directories(monocypher PUBLIC ${monocypher_SOURCE_DIR}/src)
+# App 480 is Valve's public test app ("Spacewar"). Swap in your own App ID if the game ever goes on Steam.
+set(STEAM_APP_ID 480 CACHE STRING "Steam App ID")
+file(WRITE "${CMAKE_BINARY_DIR}/steam_appid.txt" "${STEAM_APP_ID}")
 
 add_executable(SniperDuels
   src/main.cpp
@@ -73,11 +87,18 @@ add_executable(SniperDuels
   src/world/World.cpp)
 # Every file includes its headers relative to src/, e.g. #include "game/Bots.hpp"
 target_include_directories(SniperDuels PRIVATE src)
-target_include_directories(SniperDuels PRIVATE ${enet_SOURCE_DIR}/include)
-target_link_libraries(SniperDuels PRIVATE raylib enet libminiupnpc-static monocypher)
+target_include_directories(SniperDuels PRIVATE "${STEAMWORKS_DIR}/public")
+target_link_libraries(SniperDuels PRIVATE raylib "${STEAM_LIB}")
 if(WIN32)
-  target_link_libraries(SniperDuels PRIVATE opengl32 ws2_32 winmm iphlpapi)
+  target_link_libraries(SniperDuels PRIVATE opengl32 winmm)
 endif()
+if(UNIX AND NOT APPLE)
+  set_target_properties(SniperDuels PROPERTIES BUILD_RPATH "$ORIGIN" INSTALL_RPATH "$ORIGIN")
+endif()
+# The Steam library and steam_appid.txt have to sit next to the game.
+add_custom_command(TARGET SniperDuels POST_BUILD
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different "${STEAM_DLL}" "$<TARGET_FILE_DIR:SniperDuels>"
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_BINARY_DIR}/steam_appid.txt" "$<TARGET_FILE_DIR:SniperDuels>")
 if(APPLE)
   target_link_libraries(SniperDuels PRIVATE "-framework IOKit" "-framework Cocoa" "-framework OpenGL")
 endif()

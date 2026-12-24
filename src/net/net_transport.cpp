@@ -1,521 +1,402 @@
 #include "net/net_transport.hpp"
 
-#include <enet/enet.h>
-#include <miniupnpc.h>
-#include <upnpcommands.h>
-
-extern "C" {
-#include "monocypher.h"
-}
+#include <steam/steam_api.h>
 
 #include <algorithm>
-#include <atomic>
-#include <chrono>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <map>
-#include <mutex>
-#include <random>
-#include <thread>
+#include <set>
+
+// How it fits together:
+//  - The host creates a Steam lobby. The lobby is only the "room list" entry and the member list; the
+//    lobby's data holds what the games list shows (host name, mode, players, in a match or not).
+//  - Joining a game means joining its lobby. Once we're in, we talk to the lobby owner (the host)
+//    with ISteamNetworkingMessages, which goes peer to peer when it can and through Valve's relay
+//    servers when routers get in the way.
+//  - Leaving the lobby, or the host's lobby disappearing, is how disconnects are noticed.
 
 namespace transport {
 
-// --- Crypto helpers ------------------------------------------------------------------------------
-static const uint8_t PK_HELLO = 0xA1;    // handshake: client's public key
-static const uint8_t PK_WELCOME = 0xA2;  // handshake: host's public key
-static const uint8_t PK_BADCODE = 0xA3;  // host: your key didn't work (wrong code)
-static const uint8_t PK_SEALED = 0xE1;   // encrypted game message
-static const size_t MAX_PACKET = 64 * 1024;
+// Every lobby we create carries this tag. App 480 is shared by lots of test projects,
+// so the games list only shows lobbies with our tag.
+static const char* GAME_TAG_KEY = "sd_game";
+static const char* GAME_TAG = "sniperduels-2";
+static const AppId_t TEST_APP_ID = 480;
 
-static void SecureRandom(uint8_t* out, size_t n) {
-    std::random_device rd;  // OS random source (BCryptGenRandom on Windows, /dev/urandom elsewhere)
-    for (size_t i = 0; i < n; i += 4) {
-        uint32_t v = rd();
-        for (size_t k = 0; k < 4 && i + k < n; k++) out[i + k] = (uint8_t)(v >> (8 * k));
+static bool steamOk = false;
+
+static SteamNetworkingIdentity Ident(CSteamID id) {
+    SteamNetworkingIdentity i;
+    i.SetSteamID(id);
+    return i;
+}
+
+class Net {
+public:
+    // Shared
+    CSteamID lobby;
+    bool hosting = false, joined = false;
+    std::vector<Event> pending;
+    uint64_t joinRequest = 0;
+
+    // Host side
+    int hostState = HOST_IDLE;
+    int maxPlayers = 2;
+    std::map<uint64_t, int> peerOf;      // Steam account -> peer id
+    std::map<int, CSteamID> idOf;        // peer id -> Steam account
+    std::map<int, double> kickAt;        // peers we're dropping, and when to close the session
+    std::map<uint64_t, double> waiting;  // session requests from people Steam hasn't listed in the lobby yet
+    int nextPeer = 1;
+
+    // Client side
+    CSteamID host;
+
+    // Games list
+    bool searching = false;
+    std::vector<CSteamID> publicLobbies;
+    std::map<uint64_t, CSteamID> friendLobbies;  // lobby -> the friend in it
+
+    CCallResult<Net, LobbyCreated_t> createCall;
+    CCallResult<Net, LobbyEnter_t> enterCall;
+    CCallResult<Net, LobbyMatchList_t> listCall;
+
+    void OnCreated(LobbyCreated_t* r, bool ioFail) {
+        if (!hosting) {  // closed before Steam answered
+            if (!ioFail && r->m_eResult == k_EResultOK) SteamMatchmaking()->LeaveLobby(CSteamID(r->m_ulSteamIDLobby));
+            return;
+        }
+        if (ioFail || r->m_eResult != k_EResultOK) { hostState = HOST_FAILED; return; }
+        lobby = CSteamID(r->m_ulSteamIDLobby);
+        SteamMatchmaking()->SetLobbyData(lobby, GAME_TAG_KEY, GAME_TAG);
+        hostState = HOST_READY;
     }
-}
 
-uint32_t RandomSecret() {
-    uint8_t b[4];
-    SecureRandom(b, 4);
-    uint32_t v = (uint32_t)b[0] | (uint32_t)b[1] << 8 | (uint32_t)b[2] << 16 | (uint32_t)b[3] << 24;
-    return v & 0x3FFFFFFF;  // 30 bits = 6 code characters
-}
-
-static double Now() {
-    using namespace std::chrono;
-    return duration<double>(steady_clock::now().time_since_epoch()).count();
-}
-
-struct Session {
-    int stage = 0;  // 0 = no keys yet, 1 = keys made, 2 = their first message decrypted fine (game knows about them)
-    uint8_t sk[32], pk[32];
-    uint8_t ktx[32], krx[32];
-    uint64_t sendCtr = 0, rxMax = 0, rxWin = 0;
-    double started = 0;
-    std::string ip;
-    bool badCode = false;
-};
-
-static uint8_t g_psk[32];  // room key derived from the code's secret
-
-static void DerivePsk(uint32_t secret) {
-    uint8_t msg[20] = {'S', 'n', 'i', 'p', 'e', 'r', 'D', 'u', 'e', 'l', 's', '-', 'r', 'o', 'o', 'm'};
-    for (int k = 0; k < 4; k++) msg[16 + k] = (uint8_t)(secret >> (8 * k));
-    crypto_blake2b(g_psk, 32, msg, sizeof msg);
-}
-
-// Both sides end up with the same two keys only if they used the same room secret.
-static void DeriveKeys(Session& s, const uint8_t peerPk[32], bool isServer) {
-    uint8_t shared[32], msg[96], k[64];
-    crypto_x25519(shared, s.sk, peerPk);
-    memcpy(msg, shared, 32);
-    memcpy(msg + 32, isServer ? peerPk : s.pk, 32);   // client key first
-    memcpy(msg + 64, isServer ? s.pk : peerPk, 32);
-    crypto_blake2b_keyed(k, 64, g_psk, 32, msg, sizeof msg);
-    memcpy(isServer ? s.krx : s.ktx, k, 32);          // client -> host key
-    memcpy(isServer ? s.ktx : s.krx, k + 32, 32);     // host -> client key
-    crypto_wipe(shared, sizeof shared);
-    crypto_wipe(msg, sizeof msg);
-    crypto_wipe(k, sizeof k);
-    crypto_wipe(s.sk, sizeof s.sk);
-    s.stage = 1;
-}
-
-static void NewKeys(Session& s) {
-    SecureRandom(s.sk, 32);
-    crypto_x25519_public_key(s.pk, s.sk);
-    s.started = Now();
-}
-
-static std::vector<uint8_t> Seal(Session& s, const std::vector<uint8_t>& plain) {
-    std::vector<uint8_t> out(1 + 8 + 16 + plain.size());
-    uint64_t ctr = ++s.sendCtr;
-    out[0] = PK_SEALED;
-    for (int k = 0; k < 8; k++) out[1 + k] = (uint8_t)(ctr >> (8 * k));
-    uint8_t nonce[24] = {0};
-    memcpy(nonce, &out[1], 8);
-    crypto_aead_lock(&out[25], &out[9], s.ktx, nonce, &out[0], 9, plain.data(), plain.size());
-    return out;
-}
-
-// Returns false if the packet was forged, damaged, or is a replay of an old one.
-static bool Open(Session& s, const uint8_t* p, size_t n, std::vector<uint8_t>& plain) {
-    if (n < 25 || p[0] != PK_SEALED) return false;
-    uint64_t ctr = 0;
-    for (int k = 0; k < 8; k++) ctr |= (uint64_t)p[1 + k] << (8 * k);
-    if (ctr == 0) return false;
-    if (ctr <= s.rxMax) {  // older than the newest packet: only allowed once, within the last 64
-        uint64_t back = s.rxMax - ctr;
-        if (back >= 64 || (s.rxWin >> back) & 1) return false;
+    void OnEntered(LobbyEnter_t* r, bool ioFail) {
+        if (hosting || !lobby.IsValid() || r->m_ulSteamIDLobby != lobby.ConvertToUint64()) return;
+        if (ioFail || r->m_EChatRoomEnterResponse != k_EChatRoomEnterResponseSuccess) {
+            uint32 resp = ioFail ? (uint32)k_EChatRoomEnterResponseError : r->m_EChatRoomEnterResponse;
+            int why = resp == k_EChatRoomEnterResponseFull ? REASON_LOBBY_FULL
+                    : resp == k_EChatRoomEnterResponseNotAllowed ? REASON_NOT_JOINABLE  // the host closed it during a match
+                    : REASON_JOIN_FAILED;
+            Drop(why);
+            return;
+        }
+        if (strcmp(SteamMatchmaking()->GetLobbyData(lobby, GAME_TAG_KEY), GAME_TAG) != 0) { Drop(REASON_NOT_OURS); return; }
+        host = SteamMatchmaking()->GetLobbyOwner(lobby);
+        joined = true;
+        pending.push_back({EV_CONNECT, 0, {}, REASON_NONE});
     }
-    uint8_t nonce[24] = {0};
-    memcpy(nonce, p + 1, 8);
-    plain.resize(n - 25);
-    if (crypto_aead_unlock(plain.data(), p + 9, s.krx, nonce, p, 9, p + 25, n - 25) != 0) return false;
-    if (ctr > s.rxMax) {
-        uint64_t shift = ctr - s.rxMax;
-        s.rxWin = shift >= 64 ? 1 : (s.rxWin << shift) | 1;
-        s.rxMax = ctr;
-    } else {
-        s.rxWin |= 1ull << (s.rxMax - ctr);
+
+    void OnList(LobbyMatchList_t* r, bool ioFail) {
+        searching = false;
+        publicLobbies.clear();
+        if (ioFail) return;
+        for (uint32 i = 0; i < r->m_nLobbiesMatching; i++) publicLobbies.push_back(SteamMatchmaking()->GetLobbyByIndex(i));
     }
-    return true;
-}
 
-// --- Connections ---------------------------------------------------------------------------------
-static ENetHost* g_host = nullptr;
-static ENetPeer* g_server = nullptr;  // client side
-static bool g_isServer = false;
-static int g_nextId = 1;
-static std::vector<ENetPeer*> g_peers;   // server side, index = id
-static std::map<int, Session> g_sess;    // server: per client; client: [0] = server
-static std::map<std::string, std::vector<double>> g_failures;  // ip -> times of failed handshakes
+    // A friend clicked "Join Game" on us in Steam, or we accepted an invite.
+    STEAM_CALLBACK(Net, OnJoinRequested, GameLobbyJoinRequested_t) { joinRequest = pParam->m_steamIDLobby.ConvertToUint64(); }
 
-bool Init() { return enet_initialize() == 0; }
-void Shutdown() {
-    Close();
-    DiscClose();
-    UpnpStop();
-    enet_deinitialize();
-}
+    // Someone joined or left the lobby.
+    STEAM_CALLBACK(Net, OnChatUpdate, LobbyChatUpdate_t) {
+        if (!lobby.IsValid() || pParam->m_ulSteamIDLobby != lobby.ConvertToUint64()) return;
+        if (!BChatMemberStateChangeRemoved(pParam->m_rgfChatMemberStateChange)) return;
+        CSteamID who(pParam->m_ulSteamIDUserChanged);
+        if (hosting) {
+            auto it = peerOf.find(who.ConvertToUint64());
+            if (it == peerOf.end()) return;
+            int peer = it->second;
+            ForgetPeer(peer);
+            pending.push_back({EV_DISCONNECT, peer, {}, REASON_NONE});
+        } else if (joined && who == host) {
+            Drop(REASON_HOST_LEFT);
+        }
+    }
 
-static void RawSend(ENetPeer* p, const std::vector<uint8_t>& d, bool reliable) {
-    ENetPacket* pk = enet_packet_create(d.data(), d.size(), reliable ? ENET_PACKET_FLAG_RELIABLE : 0);
-    enet_peer_send(p, reliable ? 0 : 1, pk);
-}
+    // Steam asks whether we want to talk to someone. Only people in our lobby get through.
+    STEAM_CALLBACK(Net, OnSessionRequest, SteamNetworkingMessagesSessionRequest_t) {
+        CSteamID who = pParam->m_identityRemote.GetSteamID();
+        if (hosting) {
+            // The lobby's member list can lag a moment behind their first packet, so give them a few seconds.
+            if (InLobby(who)) SteamNetworkingMessages()->AcceptSessionWithUser(pParam->m_identityRemote);
+            else waiting[who.ConvertToUint64()] = Now() + 5.0;
+        } else if (joined && who == host) {
+            SteamNetworkingMessages()->AcceptSessionWithUser(pParam->m_identityRemote);
+        }
+    }
 
-static std::string IpOf(ENetPeer* p) {
-    char ip[64] = {0};
-    enet_address_get_host_ip(&p->address, ip, sizeof ip);
-    return ip;
-}
+    STEAM_CALLBACK(Net, OnSessionFailed, SteamNetworkingMessagesSessionFailed_t) {
+        CSteamID who = pParam->m_info.m_identityRemote.GetSteamID();
+        if (hosting) {
+            auto it = peerOf.find(who.ConvertToUint64());
+            if (it == peerOf.end()) return;
+            int peer = it->second;
+            ForgetPeer(peer);
+            pending.push_back({EV_DISCONNECT, peer, {}, REASON_NONE});
+        } else if (joined && who == host) {
+            Drop(REASON_TIMEOUT);
+        }
+    }
 
-static bool Blocked(const std::string& ip) {
-    auto it = g_failures.find(ip);
-    if (it == g_failures.end()) return false;
-    double now = Now();
-    auto& v = it->second;
-    v.erase(std::remove_if(v.begin(), v.end(), [&](double t) { return now - t > 60.0; }), v.end());
-    return v.size() >= 5;
-}
+    static double Now() { return (double)SteamNetworkingUtils()->GetLocalTimestamp() / 1e6; }
 
-bool Host(int port, int maxPeers, uint32_t secret) {
-    Close();
-    ENetAddress a;
-    a.host = ENET_HOST_ANY;
-    a.port = (enet_uint16)port;
-    g_host = enet_host_create(&a, (size_t)maxPeers, 2, 0, 0);
-    if (!g_host) return false;
-    g_host->maximumPacketSize = MAX_PACKET;
-    g_host->maximumWaitingData = 4 * MAX_PACKET;
-    g_isServer = true;
-    g_peers.assign(1, nullptr);
-    g_nextId = 1;
-    DerivePsk(secret);
-    return true;
-}
-
-bool Connect(const std::string& ip, int port, uint32_t secret) {
-    Close();
-    g_host = enet_host_create(nullptr, 1, 2, 0, 0);
-    if (!g_host) return false;
-    g_host->maximumPacketSize = MAX_PACKET;
-    g_host->maximumWaitingData = 4 * MAX_PACKET;
-    ENetAddress a;
-    if (enet_address_set_host_ip(&a, ip.c_str()) != 0 && enet_address_set_host(&a, ip.c_str()) != 0) {
-        Close();
+    bool InLobby(CSteamID who) {
+        if (!lobby.IsValid()) return false;
+        int n = SteamMatchmaking()->GetNumLobbyMembers(lobby);
+        for (int i = 0; i < n; i++) if (SteamMatchmaking()->GetLobbyMemberByIndex(lobby, i) == who) return true;
         return false;
     }
-    a.port = (enet_uint16)port;
-    g_server = enet_host_connect(g_host, &a, 2, 0);
-    if (!g_server) { Close(); return false; }
-    g_isServer = false;
-    DerivePsk(secret);
+
+    void ForgetPeer(int peer) {
+        auto it = idOf.find(peer);
+        if (it == idOf.end()) return;
+        SteamNetworkingMessages()->CloseSessionWithUser(Ident(it->second));
+        peerOf.erase(it->second.ConvertToUint64());
+        idOf.erase(it);
+        kickAt.erase(peer);
+    }
+
+    // Client: leave and tell the game why.
+    void Drop(int why) {
+        bool wasJoined = joined || lobby.IsValid();
+        Reset();
+        if (wasJoined) pending.push_back({EV_DISCONNECT, 0, {}, why});
+    }
+
+    void Reset() {
+        if (lobby.IsValid()) SteamMatchmaking()->LeaveLobby(lobby);
+        for (auto& kv : idOf) SteamNetworkingMessages()->CloseSessionWithUser(Ident(kv.second));
+        if (host.IsValid()) SteamNetworkingMessages()->CloseSessionWithUser(Ident(host));
+        lobby = CSteamID();
+        host = CSteamID();
+        hosting = joined = false;
+        hostState = HOST_IDLE;
+        peerOf.clear();
+        idOf.clear();
+        kickAt.clear();
+        waiting.clear();
+        nextPeer = 1;
+    }
+};
+
+static Net* N = nullptr;
+
+bool Init() {
+    // Without steam_appid.txt Steam doesn't know which game this is; App 480 is Valve's public test app.
+    if (FILE* f = fopen("steam_appid.txt", "r")) fclose(f);
+    else if (FILE* w = fopen("steam_appid.txt", "w")) { fprintf(w, "%u", TEST_APP_ID); fclose(w); }
+
+    steamOk = SteamAPI_Init();
+    if (!steamOk) return false;
+    SteamNetworkingUtils()->InitRelayNetworkAccess();  // start finding relay servers now so the first connection is quick
+    N = new Net();
     return true;
 }
 
-static int PeerId(ENetPeer* p) { return (int)(intptr_t)p->data; }
+bool Available() { return steamOk; }
 
-static void DropPeer(int id, ENetPeer* p, bool now) {
-    if (now) enet_peer_disconnect_now(p, 0);
-    else enet_peer_disconnect_later(p, 0);
-    g_sess.erase(id);
-    if (id > 0 && id < (int)g_peers.size()) g_peers[id] = nullptr;
+void Shutdown() {
+    if (!steamOk) return;
+    Close();
+    delete N;
+    N = nullptr;
+    SteamAPI_Shutdown();
+    steamOk = false;
+}
+
+std::string SteamName() { return steamOk ? SteamFriends()->GetPersonaName() : ""; }
+
+bool Host(int maxPlayers, bool friendsOnly) {
+    if (!steamOk) return false;
+    Close();
+    N->hosting = true;
+    N->hostState = HOST_CREATING;
+    N->maxPlayers = std::max(2, maxPlayers);
+    N->createCall.Set(SteamMatchmaking()->CreateLobby(friendsOnly ? k_ELobbyTypeFriendsOnly : k_ELobbyTypePublic, N->maxPlayers),
+                      N, &Net::OnCreated);
+    return true;
+}
+
+int HostState() { return steamOk ? N->hostState : HOST_FAILED; }
+
+void SetLobbyInfo(const LobbyInfo& info, bool joinable) {
+    if (!steamOk || !N->hosting || !N->lobby.IsValid()) return;
+    ISteamMatchmaking* mm = SteamMatchmaking();
+    // Steam only sends changes, so setting the same values every frame costs nothing.
+    mm->SetLobbyData(N->lobby, "name", info.name.c_str());
+    mm->SetLobbyData(N->lobby, "mode", info.mode.c_str());
+    mm->SetLobbyData(N->lobby, "players", std::to_string(info.players).c_str());
+    mm->SetLobbyData(N->lobby, "cap", std::to_string(info.cap).c_str());
+    mm->SetLobbyData(N->lobby, "busy", info.busy ? "1" : "0");
+    mm->SetLobbyJoinable(N->lobby, joinable);
+}
+
+void InviteFriends() {
+    if (steamOk && N->lobby.IsValid()) SteamFriends()->ActivateGameOverlayInviteDialog(N->lobby);
+}
+
+bool Connect(uint64_t lobbyId) {
+    if (!steamOk || lobbyId == 0) return false;
+    Close();
+    N->lobby = CSteamID((uint64)lobbyId);
+    N->enterCall.Set(SteamMatchmaking()->JoinLobby(N->lobby), N, &Net::OnEntered);
+    return true;
+}
+
+void RefreshLobbies() {
+    if (!steamOk) return;
+    if (!N->searching) {
+        ISteamMatchmaking* mm = SteamMatchmaking();
+        mm->AddRequestLobbyListStringFilter(GAME_TAG_KEY, GAME_TAG, k_ELobbyComparisonEqual);
+        mm->AddRequestLobbyListDistanceFilter(k_ELobbyDistanceFilterWorldwide);
+        mm->AddRequestLobbyListResultCountFilter(30);
+        N->listCall.Set(mm->RequestLobbyList(), N, &Net::OnList);
+        N->searching = true;
+    }
+    // Friends' games, including friends-only ones that the public search doesn't return.
+    N->friendLobbies.clear();
+    ISteamFriends* fr = SteamFriends();
+    int n = fr->GetFriendCount(k_EFriendFlagImmediate);
+    for (int i = 0; i < n; i++) {
+        CSteamID f = fr->GetFriendByIndex(i, k_EFriendFlagImmediate);
+        FriendGameInfo_t g;
+        if (!fr->GetFriendGamePlayed(f, &g) || g.m_gameID.AppID() != TEST_APP_ID || !g.m_steamIDLobby.IsValid()) continue;
+        N->friendLobbies[g.m_steamIDLobby.ConvertToUint64()] = f;
+        SteamMatchmaking()->RequestLobbyData(g.m_steamIDLobby);  // the answer fills in GetLobbyData below
+    }
+}
+
+bool Searching() { return steamOk && N->searching; }
+
+static bool ReadLobby(CSteamID id, LobbyInfo& out) {
+    ISteamMatchmaking* mm = SteamMatchmaking();
+    if (strcmp(mm->GetLobbyData(id, GAME_TAG_KEY), GAME_TAG) != 0) return false;
+    out.name = mm->GetLobbyData(id, "name");
+    out.mode = mm->GetLobbyData(id, "mode");
+    out.players = atoi(mm->GetLobbyData(id, "players"));
+    out.cap = atoi(mm->GetLobbyData(id, "cap"));
+    out.busy = strcmp(mm->GetLobbyData(id, "busy"), "1") == 0;
+    return !out.name.empty();
+}
+
+void Lobbies(std::vector<Found>& out) {
+    out.clear();
+    if (!steamOk) return;
+    std::set<uint64_t> seen;
+    for (auto& kv : N->friendLobbies) {
+        Found f;
+        if (!ReadLobby(CSteamID((uint64)kv.first), f.info)) continue;
+        f.id = kv.first;
+        f.fromFriend = true;
+        f.friendName = SteamFriends()->GetFriendPersonaName(kv.second);
+        out.push_back(f);
+        seen.insert(kv.first);
+    }
+    for (CSteamID id : N->publicLobbies) {
+        if (seen.count(id.ConvertToUint64())) continue;
+        Found f;
+        if (!ReadLobby(id, f.info)) continue;
+        f.id = id.ConvertToUint64();
+        out.push_back(f);
+    }
+}
+
+uint64_t TakeJoinRequest() {
+    if (!steamOk) return 0;
+    uint64_t id = N->joinRequest;
+    N->joinRequest = 0;
+    return id;
 }
 
 void Poll(std::vector<Event>& out) {
-    if (!g_host) return;
-    ENetEvent ev;
-    while (g_host && enet_host_service(g_host, &ev, 0) > 0) {
-        switch (ev.type) {
-            case ENET_EVENT_TYPE_CONNECT: {
-                if (g_isServer) {
-                    std::string ip = IpOf(ev.peer);
-                    if (Blocked(ip)) { enet_peer_disconnect_now(ev.peer, 0); break; }
-                    int id = g_nextId++;
-                    ev.peer->data = (void*)(intptr_t)id;
-                    if ((int)g_peers.size() <= id) g_peers.resize(id + 1, nullptr);
-                    g_peers[id] = ev.peer;
-                    enet_peer_timeout(ev.peer, 0, 4000, 8000);
-                    Session& s = g_sess[id];
-                    NewKeys(s);
-                    s.ip = ip;
-                } else {
-                    Session& s = g_sess[0];
-                    s = Session{};
-                    NewKeys(s);
-                    std::vector<uint8_t> hello(33);
-                    hello[0] = PK_HELLO;
-                    memcpy(&hello[1], s.pk, 32);
-                    RawSend(g_server, hello, true);
-                }
-            } break;
-            case ENET_EVENT_TYPE_RECEIVE: {
-                const uint8_t* d = ev.packet->data;
-                size_t n = ev.packet->dataLength;
-                int id = g_isServer ? PeerId(ev.peer) : 0;
-                auto it = g_sess.find(id);
-                if (it != g_sess.end() && n > 0 && n <= MAX_PACKET) {
-                    Session& s = it->second;
-                    if (g_isServer) {
-                        if (s.stage == 0 && d[0] == PK_HELLO && n == 33) {
-                            DeriveKeys(s, d + 1, true);
-                            std::vector<uint8_t> w(33);
-                            w[0] = PK_WELCOME;
-                            memcpy(&w[1], s.pk, 32);
-                            RawSend(ev.peer, w, true);
-                        } else if (s.stage >= 1 && d[0] == PK_SEALED) {
-                            std::vector<uint8_t> plain;
-                            if (Open(s, d, n, plain)) {
-                                if (s.stage == 1) { s.stage = 2; out.push_back({EV_CONNECT, id, {}}); }
-                                out.push_back({EV_DATA, id, std::move(plain)});
-                            } else if (s.stage == 1) {
-                                // First message didn't decrypt: they don't have the right code.
-                                g_failures[s.ip].push_back(Now());
-                                std::vector<uint8_t> bad(1, PK_BADCODE);
-                                RawSend(ev.peer, bad, true);
-                                DropPeer(id, ev.peer, false);
-                            }  // after that, a packet that won't decrypt is just thrown away
-                        }
+    if (!steamOk) return;
+    SteamAPI_RunCallbacks();
+
+    // A client also notices the host leaving if lobby ownership moves to someone else.
+    if (!N->hosting && N->joined && SteamMatchmaking()->GetLobbyOwner(N->lobby) != N->host) N->Drop(REASON_HOST_LEFT);
+
+    // Close sessions with kicked players once the goodbye message has had time to arrive.
+    double now = Net::Now();
+    for (auto it = N->waiting.begin(); it != N->waiting.end();) {
+        CSteamID who((uint64)it->first);
+        if (N->hosting && N->InLobby(who)) { SteamNetworkingMessages()->AcceptSessionWithUser(Ident(who)); it = N->waiting.erase(it); }
+        else if (now > it->second) it = N->waiting.erase(it);
+        else ++it;
+    }
+    for (auto it = N->kickAt.begin(); it != N->kickAt.end();) {
+        int peer = it->first;
+        double t = it->second;
+        ++it;
+        if (now >= t) N->ForgetPeer(peer);
+    }
+
+    if (N->hosting || N->joined) {
+        SteamNetworkingMessage_t* msgs[64];
+        for (;;) {
+            int n = SteamNetworkingMessages()->ReceiveMessagesOnChannel(0, msgs, 64);
+            if (n <= 0) break;
+            for (int i = 0; i < n; i++) {
+                SteamNetworkingMessage_t* m = msgs[i];
+                CSteamID who = m->m_identityPeer.GetSteamID();
+                const uint8_t* p = (const uint8_t*)m->m_pData;
+                std::vector<uint8_t> data(p, p + m->m_cbSize);
+                m->Release();
+                if (data.empty() || data.size() > 64 * 1024) continue;
+                if (N->hosting) {
+                    if (!N->InLobby(who)) continue;  // not one of our players: ignore
+                    auto it = N->peerOf.find(who.ConvertToUint64());
+                    int peer;
+                    if (it == N->peerOf.end()) {
+                        peer = N->nextPeer++;
+                        N->peerOf[who.ConvertToUint64()] = peer;
+                        N->idOf[peer] = who;
+                        N->pending.push_back({EV_CONNECT, peer, {}, REASON_NONE});
                     } else {
-                        if (s.stage == 0 && d[0] == PK_WELCOME && n == 33) {
-                            DeriveKeys(s, d + 1, false);
-                            s.stage = 2;
-                            out.push_back({EV_CONNECT, 0, {}});
-                        } else if (d[0] == PK_BADCODE) {
-                            s.badCode = true;
-                        } else if (s.stage == 2 && d[0] == PK_SEALED) {
-                            std::vector<uint8_t> plain;
-                            if (Open(s, d, n, plain)) out.push_back({EV_DATA, 0, std::move(plain)});
-                        }
+                        peer = it->second;
                     }
+                    if (N->kickAt.count(peer)) continue;
+                    N->pending.push_back({EV_DATA, peer, std::move(data), REASON_NONE});
+                } else if (who == N->host) {
+                    N->pending.push_back({EV_DATA, 0, std::move(data), REASON_NONE});
                 }
-                enet_packet_destroy(ev.packet);
-            } break;
-            case ENET_EVENT_TYPE_DISCONNECT: {
-                int id = g_isServer ? PeerId(ev.peer) : 0;
-                auto it = g_sess.find(id);
-                bool verified = it != g_sess.end() && it->second.stage == 2;
-                int reason = (!g_isServer && it != g_sess.end() && it->second.badCode) ? REASON_BAD_CODE : REASON_NONE;
-                if (g_isServer && id > 0 && id < (int)g_peers.size()) g_peers[id] = nullptr;
-                if (!g_isServer) g_server = nullptr;
-                g_sess.erase(id);
-                if (verified || !g_isServer) out.push_back({EV_DISCONNECT, id, {}, reason});
-            } break;
-            default: break;
-        }
-    }
-    // Drop connections that never finish the handshake, so they can't hold a slot open.
-    if (g_isServer) {
-        double now = Now();
-        for (int id = 1; id < (int)g_peers.size(); id++) {
-            auto it = g_sess.find(id);
-            if (g_peers[id] && it != g_sess.end() && it->second.stage < 2 && now - it->second.started > 5.0) {
-                g_failures[it->second.ip].push_back(now);
-                DropPeer(id, g_peers[id], true);
             }
+            if (n < 64) break;
         }
     }
+    for (auto& e : N->pending) out.push_back(std::move(e));
+    N->pending.clear();
 }
 
 void Send(int peer, const std::vector<uint8_t>& d, bool reliable) {
-    if (!g_host || d.empty()) return;
-    ENetPeer* p = g_isServer ? (peer > 0 && peer < (int)g_peers.size() ? g_peers[peer] : nullptr) : g_server;
-    auto it = g_sess.find(g_isServer ? peer : 0);
-    if (!p || it == g_sess.end() || it->second.stage < 1) return;  // never send anything unencrypted
-    RawSend(p, Seal(it->second, d), reliable);
+    if (!steamOk || d.empty()) return;
+    CSteamID to;
+    if (N->hosting) {
+        auto it = N->idOf.find(peer);
+        if (it == N->idOf.end()) return;
+        to = it->second;
+    } else if (N->joined) {
+        to = N->host;
+    } else {
+        return;
+    }
+    int flags = (reliable ? k_nSteamNetworkingSend_ReliableNoNagle : k_nSteamNetworkingSend_UnreliableNoDelay)
+              | k_nSteamNetworkingSend_AutoRestartBrokenSession;
+    SteamNetworkingMessages()->SendMessageToUser(Ident(to), d.data(), (uint32)d.size(), flags, 0);
 }
 
 void Kick(int peer) {
-    if (g_isServer && peer > 0 && peer < (int)g_peers.size() && g_peers[peer]) DropPeer(peer, g_peers[peer], false);
+    if (!steamOk || !N->hosting || !N->idOf.count(peer)) return;
+    N->kickAt[peer] = Net::Now() + 2.0;  // they leave the lobby themselves when they read the reason
 }
 
 void Close() {
-    if (!g_host) return;
-    if (g_isServer) {
-        for (ENetPeer* p : g_peers) if (p) enet_peer_disconnect(p, 0);
-    } else if (g_server) {
-        enet_peer_disconnect(g_server, 0);
-    }
-    enet_host_flush(g_host);
-    enet_host_destroy(g_host);
-    g_host = nullptr;
-    g_server = nullptr;
-    g_peers.clear();
-    for (auto& kv : g_sess) { crypto_wipe(kv.second.sk, 32); crypto_wipe(kv.second.ktx, 32); crypto_wipe(kv.second.krx, 32); }
-    g_sess.clear();
-    crypto_wipe(g_psk, sizeof g_psk);
+    if (!steamOk) return;
+    N->Reset();
+    N->pending.clear();
 }
 
-bool Active() { return g_host != nullptr; }
-
-// --- LAN discovery -------------------------------------------------------------------------------
-static ENetSocket g_disc = ENET_SOCKET_NULL;
-static const char* QUERY = "SNIPERDUELS?";
-
-static void SetBuf(ENetBuffer& b, void* data, size_t len) {
-    b.data = data;
-    b.dataLength = len;
-}
-
-// Is this address on a home/office network (or on the same local subnet as us)?
-static bool IsLocalAddress(const ENetAddress& a) {
-    const uint8_t* b = (const uint8_t*)&a.host;  // network byte order
-    if (b[0] == 10 || b[0] == 127) return true;
-    if (b[0] == 172 && b[1] >= 16 && b[1] <= 31) return true;
-    if (b[0] == 192 && b[1] == 168) return true;
-    if (b[0] == 169 && b[1] == 254) return true;
-    unsigned x, y, z, w;
-    std::string me = LocalIP();
-    return sscanf(me.c_str(), "%u.%u.%u.%u", &x, &y, &z, &w) == 4 && b[0] == x && b[1] == y && b[2] == z;
-}
-
-bool DiscHostOpen(int port) {
-    DiscClose();
-    g_disc = enet_socket_create(ENET_SOCKET_TYPE_DATAGRAM);
-    if (g_disc == ENET_SOCKET_NULL) return false;
-    enet_socket_set_option(g_disc, ENET_SOCKOPT_REUSEADDR, 1);
-    enet_socket_set_option(g_disc, ENET_SOCKOPT_NONBLOCK, 1);
-    ENetAddress a;
-    a.host = ENET_HOST_ANY;
-    a.port = (enet_uint16)port;
-    if (enet_socket_bind(g_disc, &a) != 0) { DiscClose(); return false; }
-    return true;
-}
-
-void DiscHostPoll(const std::string& localReply, const std::string& otherReply) {
-    if (g_disc == ENET_SOCKET_NULL) return;
-    for (int k = 0; k < 16; k++) {
-        char buf[256];
-        ENetBuffer b;
-        SetBuf(b, buf, sizeof buf - 1);
-        ENetAddress from;
-        int n = enet_socket_receive(g_disc, &from, &b, 1);
-        if (n <= 0) break;
-        buf[n] = 0;
-        if (strncmp(buf, QUERY, strlen(QUERY)) == 0) {
-            const std::string& reply = IsLocalAddress(from) ? localReply : otherReply;
-            ENetBuffer r;
-            SetBuf(r, (void*)reply.data(), reply.size());
-            enet_socket_send(g_disc, &from, &r, 1);
-        }
-    }
-}
-
-void DiscClientOpen() {
-    if (g_disc != ENET_SOCKET_NULL) return;
-    g_disc = enet_socket_create(ENET_SOCKET_TYPE_DATAGRAM);
-    if (g_disc == ENET_SOCKET_NULL) return;
-    enet_socket_set_option(g_disc, ENET_SOCKOPT_NONBLOCK, 1);
-    enet_socket_set_option(g_disc, ENET_SOCKOPT_BROADCAST, 1);
-    ENetAddress a;
-    a.host = ENET_HOST_ANY;
-    a.port = 0;
-    enet_socket_bind(g_disc, &a);
-}
-
-void DiscClientQuery(int port) {
-    if (g_disc == ENET_SOCKET_NULL) return;
-    ENetAddress to;
-    to.host = ENET_HOST_BROADCAST;
-    to.port = (enet_uint16)port;
-    ENetBuffer b;
-    SetBuf(b, (void*)QUERY, strlen(QUERY));
-    enet_socket_send(g_disc, &to, &b, 1);
-    enet_address_set_host_ip(&to, "127.0.0.1");  // a game hosted on this same PC
-    enet_socket_send(g_disc, &to, &b, 1);
-}
-
-void DiscClientPoll(std::vector<Found>& out) {
-    if (g_disc == ENET_SOCKET_NULL) return;
-    for (int k = 0; k < 32; k++) {
-        char buf[512];
-        ENetBuffer b;
-        SetBuf(b, buf, sizeof buf - 1);
-        ENetAddress from;
-        int n = enet_socket_receive(g_disc, &from, &b, 1);
-        if (n <= 0) break;
-        buf[n] = 0;
-        char ip[64] = {0};
-        enet_address_get_host_ip(&from, ip, sizeof ip);
-        out.push_back({ip, buf});
-    }
-}
-
-void DiscClose() {
-    if (g_disc != ENET_SOCKET_NULL) enet_socket_destroy(g_disc);
-    g_disc = ENET_SOCKET_NULL;
-}
-
-// --- UPnP ----------------------------------------------------------------------------------------
-static std::atomic<int> g_upnp{UPNP_IDLE};
-static std::thread g_upnpThread;
-static std::mutex g_upnpMx;
-static std::string g_extIP, g_upnpLan;
-static UPNPUrls g_urls;
-static IGDdatas g_igd;
-static bool g_mapped = false, g_haveUrls = false;
-static int g_upnpPort = 0;
-
-static void UpnpWork(int port) {
-    int err = 0;
-    UPNPDev* devs = upnpDiscover(2000, nullptr, nullptr, 0, 0, 2, &err);
-    if (!devs) { g_upnp = UPNP_FAILED; return; }
-    char lan[64] = {0}, wan[64] = {0};
-    int r = UPNP_GetValidIGD(devs, &g_urls, &g_igd, lan, sizeof lan, wan, sizeof wan);
-    freeUPNPDevlist(devs);
-    if (r == UPNP_NO_IGD) { g_upnp = UPNP_FAILED; return; }
-    g_haveUrls = true;
-    if (r != UPNP_CONNECTED_IGD) { g_upnp = r == UPNP_PRIVATEIP_IGD ? UPNP_CGNAT : UPNP_FAILED; return; }
-    char ext[64] = {0};
-    UPNP_GetExternalIPAddress(g_urls.controlURL, g_igd.first.servicetype, ext);
-    char ps[16];
-    snprintf(ps, sizeof ps, "%d", port);
-    int m = UPNP_AddPortMapping(g_urls.controlURL, g_igd.first.servicetype, ps, ps, lan, "Sniper Duels", "UDP", nullptr, "0");
-    {
-        std::lock_guard<std::mutex> lk(g_upnpMx);
-        g_extIP = ext;
-        g_upnpLan = lan;
-    }
-    if (m == UPNPCOMMAND_SUCCESS) {
-        g_mapped = true;
-        g_upnp = UPNP_OK;
-    } else {
-        g_upnp = UPNP_FAILED;
-    }
-}
-
-void UpnpStart(int port) {
-    UpnpStop();
-    g_upnpPort = port;
-    g_upnp = UPNP_WORKING;
-    g_upnpThread = std::thread(UpnpWork, port);
-}
-
-int UpnpState() { return g_upnp.load(); }
-
-std::string UpnpExternalIP() {
-    std::lock_guard<std::mutex> lk(g_upnpMx);
-    return g_extIP;
-}
-
-void UpnpStop() {
-    if (g_upnpThread.joinable()) g_upnpThread.join();
-    if (g_mapped) {
-        char ps[16];
-        snprintf(ps, sizeof ps, "%d", g_upnpPort);
-        UPNP_DeletePortMapping(g_urls.controlURL, g_igd.first.servicetype, ps, "UDP", nullptr);
-        g_mapped = false;
-    }
-    if (g_haveUrls) { FreeUPNPUrls(&g_urls); g_haveUrls = false; }
-    g_upnp = UPNP_IDLE;
-}
-
-std::string LocalIP() {
-    {
-        std::lock_guard<std::mutex> lk(g_upnpMx);
-        if (!g_upnpLan.empty()) return g_upnpLan;
-    }
-    std::string res;
-    ENetSocket s = enet_socket_create(ENET_SOCKET_TYPE_DATAGRAM);
-    if (s == ENET_SOCKET_NULL) return res;
-    ENetAddress a;
-    enet_address_set_host_ip(&a, "8.8.8.8");
-    a.port = 53;
-    if (enet_socket_connect(s, &a) == 0) {
-        ENetAddress me;
-        char ip[64] = {0};
-        if (enet_socket_get_address(s, &me) == 0 && enet_address_get_host_ip(&me, ip, sizeof ip) == 0) res = ip;
-    }
-    enet_socket_destroy(s);
-    if (res == "0.0.0.0") res.clear();
-    return res;
-}
-
-bool ValidIP(const std::string& ip) {
-    ENetAddress a;
-    return enet_address_set_host_ip(&a, ip.c_str()) == 0;
-}
+bool Active() { return steamOk && (N->hosting || N->lobby.IsValid()); }
 
 }  // namespace transport

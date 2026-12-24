@@ -5,7 +5,7 @@
 #include "core/types.hpp"
 #include "net/net_transport.hpp"
 
-void NetJoin(const std::string& ip, uint32_t secret);
+void NetJoin(uint64_t lobbyId, const std::string& label);
 void NetClientHit(int victim, float dmg, bool head, const char* how);
 void NetClientInterpolate(float dt);
 void NetClientHandle(const transport::Event& e);

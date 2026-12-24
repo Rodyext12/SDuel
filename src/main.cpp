@@ -1,11 +1,7 @@
 // Sniper Duels - a small arena shooter about quick-scoping and knife fights, built on raylib.
 //
-// Pretty much everything lives in this file. The only exception is the low-level networking,
-// which sits in net_transport.cpp so its Windows headers never meet raylib's.
-//
-// Rough order, top to bottom:
-//   skins + save file, maps, fighters + movement, game state, combat, bots, player input,
-//   drawing, menus, sensitivity coach, rounds, HUD, shooting range, lobby, multiplayer, main().
+// This file opens the window and runs the main loop; everything else lives in the folders next to it
+// (see "Project layout" in README.md). Online play goes through Steam, in net/net_transport.cpp.
 
 #include "core/types.hpp"
 #include "net/net_transport.hpp"
@@ -27,12 +23,12 @@
 #include "world/World.hpp"
 
 int main() {
+    transport::Init();  // before the window, so the Steam overlay can attach to it
     SetConfigFlags(FLAG_MSAA_4X_HINT | FLAG_WINDOW_RESIZABLE | FLAG_VSYNC_HINT);
     InitWindow(1280, 720, "Sniper Duels");
     SetExitKey(KEY_NULL);
     SetTargetFPS(144);
     LoadProfile();
-    transport::Init();
     GoToLobby();
 
     while (!WindowShouldClose()) {

@@ -5,7 +5,7 @@
 #include "core/types.hpp"
 #include "net/net_transport.hpp"
 
-void NetHost(int perTeam, bool ffa, bool bots);
+void NetHost(int perTeam, bool ffa, bool bots, bool friendsOnly);
 void NetOnSpawnRound();
 void NetHostStartMatch();
 void NetHostBackToRoom();

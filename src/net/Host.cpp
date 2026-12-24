@@ -13,18 +13,14 @@ static void NetHostRoomBroadcast() {
     SendAll(w, true);
 }
 
-void NetHost(int perTeam, bool ffa, bool bots) {
+void NetHost(int perTeam, bool ffa, bool bots, bool friendsOnly) {
     NetLeave();
-    uint32_t secret = transport::RandomSecret();
-    if (!transport::Host(NET_PORT, 24, secret)) { net.status = "Couldn't start a server: port 27015 is already in use."; return; }
-    net.secret = secret;
+    if (!transport::Available()) { net.status = "Steam isn't running. Open Steam, then restart the game to play online."; return; }
     net.mode = 1;
-    net.perTeam = perTeam; net.ffa = ffa; net.bots = bots;
+    net.perTeam = perTeam; net.ffa = ffa; net.bots = bots; net.friendsOnly = friendsOnly;
+    if (!transport::Host(NetCap(), friendsOnly)) { NetLeave(); net.status = "Couldn't create the game on Steam."; return; }
     net.inRoom = true;
     net.members = {{0, PlayerName(), -1}};
-    net.lanIP = transport::LocalIP();
-    transport::DiscHostOpen(DISC_PORT);
-    transport::UpnpStart(NET_PORT);
     game.menu = MENU_ROOM;
     EnableCursor();
 }
@@ -130,8 +126,10 @@ void NetHostHandle(const transport::Event& e) {
         case C_HELLO: {
             int ver = r.u8();
             std::string raw = r.str(), name;
-            for (char ch : raw) if (isalnum((unsigned char)ch) || ch == '_') name += ch;
+            for (char ch : raw) if (isalnum((unsigned char)ch) || ch == '_' || ch == '-' || ch == ' ') name += ch;
+            if (name.size() > 24) name.resize(24);
             if (name.empty()) name = "Player";
+            if (mi >= 0) { NetHostRoomBroadcast(); break; }  // a repeated hello from someone already in the room
             std::string why;
             if (ver != NET_VERSION) why = "The host has a different version of the game.";
             else if (net.inMatch) why = "A match is already in progress. Try again when it ends.";
@@ -142,7 +140,7 @@ void NetHostHandle(const transport::Event& e) {
                 transport::Kick(e.peer);
                 return;
             }
-            if (mi < 0) net.members.push_back({e.peer, name, -1});
+            net.members.push_back({e.peer, name, -1});
             Toast(name + " joined");
             NetHostRoomBroadcast();
         } break;

@@ -1,13 +1,14 @@
-// The low-level networking: ENet for sending packets, UPnP for opening the router port, and Monocypher
-// for encryption. It lives in its own file on purpose: ENet pulls in the Windows headers, which define
-// things like DrawText and Rectangle that clash with raylib. The game only ever sees this header.
+// The low-level networking, built on Steam. Players find each other through Steam lobbies and send
+// packets through Steam's relay network, so nobody has to open ports on their router and it works the
+// same on one Wi-Fi or across the world. The game only ever sees this header; the Steam headers stay
+// inside net_transport.cpp.
+//
+// While the game isn't on the Steam store it uses Valve's public test app (App ID 480, "Spacewar"),
+// set by steam_appid.txt next to the .exe. Steam has to be running for multiplayer to work.
 //
 // Security:
-//  - Every connection does an X25519 key exchange, mixed with the room's secret (part of the join code).
-//  - Every packet after that is encrypted and authenticated with XChaCha20-Poly1305 (Monocypher),
-//    numbered so old packets can't be replayed.
-//  - Someone without the right code can't finish the handshake and is disconnected; addresses that keep
-//    failing are blocked for a minute.
+//  - Steam encrypts and authenticates every packet, and every player is a real signed-in Steam account.
+//  - The host only accepts packets from accounts that are in its lobby; anything else is dropped.
 #ifndef SD_NET_NET_TRANSPORT_HPP
 #define SD_NET_NET_TRANSPORT_HPP
 
@@ -18,47 +19,56 @@
 namespace transport {
 
 enum EvType { EV_CONNECT = 1, EV_DISCONNECT, EV_DATA };
-enum DiscReason { REASON_NONE = 0, REASON_BAD_CODE = 1 };
+enum DiscReason { REASON_NONE = 0, REASON_HOST_LEFT, REASON_JOIN_FAILED, REASON_LOBBY_FULL, REASON_NOT_JOINABLE, REASON_NOT_OURS, REASON_TIMEOUT };
 struct Event {
     EvType type;
-    int peer;  // host: id of the client; client: always 0 (the server)
+    int peer;  // host: id of the client; client: always 0 (the host)
     std::vector<uint8_t> data;
     int reason = REASON_NONE;
 };
 
-bool Init();
+// What a lobby shows in the games list.
+struct LobbyInfo {
+    std::string name, mode;
+    int players = 0, cap = 0;
+    bool busy = false;
+};
+
+struct Found {
+    uint64_t id = 0;
+    LobbyInfo info;
+    bool fromFriend = false;  // a friend's game (shown even when it's friends-only)
+    std::string friendName;
+};
+
+bool Init();          // call before InitWindow so the Steam overlay can hook in
+bool Available();     // false if Steam wasn't running when the game started
 void Shutdown();
+std::string SteamName();
 
-uint32_t RandomSecret();  // new room secret (30 bits), from the OS's secure random generator
+// Hosting. Creating the lobby takes a moment; HostState() says how it went.
+enum HostStatus { HOST_IDLE = 0, HOST_CREATING, HOST_READY, HOST_FAILED };
+bool Host(int maxPlayers, bool friendsOnly);
+int HostState();
+void SetLobbyInfo(const LobbyInfo& info, bool joinable);
+void InviteFriends();  // opens the Steam overlay's invite window
 
-// Connections. EV_CONNECT is only reported once the encrypted handshake has succeeded.
-bool Host(int port, int maxPeers, uint32_t secret);
-bool Connect(const std::string& ip, int port, uint32_t secret);
+// Joining. EV_CONNECT arrives once we're in the lobby.
+bool Connect(uint64_t lobbyId);
+
+// The games list: public games plus games your friends are hosting.
+void RefreshLobbies();
+bool Searching();
+void Lobbies(std::vector<Found>& out);
+
+// A lobby the player picked from Steam itself (friend's "Join Game", or accepting an invite).
+uint64_t TakeJoinRequest();
+
 void Poll(std::vector<Event>& out);  // call every frame
 void Send(int peer, const std::vector<uint8_t>& d, bool reliable);
 void Kick(int peer);
 void Close();
 bool Active();
-
-// LAN discovery. The host gives two answers: one with the room secret for computers on its own
-// local network, and one without it for anyone else.
-bool DiscHostOpen(int port);
-void DiscHostPoll(const std::string& localReply, const std::string& otherReply);
-void DiscClientOpen();
-void DiscClientQuery(int port);
-struct Found { std::string ip; std::string text; };
-void DiscClientPoll(std::vector<Found>& out);
-void DiscClose();
-
-// UPnP: ask the router to open the game port so friends over the internet can connect.
-enum UpnpStatus { UPNP_IDLE = 0, UPNP_WORKING, UPNP_OK, UPNP_FAILED, UPNP_CGNAT };
-void UpnpStart(int port);
-int UpnpState();
-std::string UpnpExternalIP();
-void UpnpStop();
-
-std::string LocalIP();
-bool ValidIP(const std::string& ip);
 
 }  // namespace transport
 

@@ -45,23 +45,25 @@ A fast first-person sniper and knife duel game inspired by Sniper Duels.
   you can check the result. Shots in the range have no spread, so only your aim is being measured.
 - Progress saves to `sniperduels_save.txt` next to the game.
 
-## Multiplayer
+## Multiplayer (through Steam)
+Online play goes through Steam, so **Steam has to be open and signed in** before you start the game. Without it,
+everything else still works; only the Multiplayer tab is switched off.
+
 Open **Tab, then Multiplayer**.
-- **Host a game**: pick a mode and click **Create Server**, then choose **With bots** or **Players only**.
-  Your game runs the match while you play, so nothing else has to stay open. When you close the server or
-  quit the game, the match ends for everyone.
-- **Join a game**: games on your Wi-Fi show up in the list automatically. For friends somewhere else, the host
-  reads out the **internet code** from their room screen (for example `4KQ9Z-T2HX-M7PQ`), and you type it under
-  "Join with a code".
-- The game asks the host's router to open UDP port 27015 automatically (UPnP). If the room screen says this
-  didn't work, the host can forward UDP port 27015 to their PC in the router settings.
-- The first time you host, Windows Firewall asks whether to allow Sniper Duels. Click **Allow**.
-- **Security**: all match traffic is encrypted and signed (X25519 key exchange plus XChaCha20-Poly1305, using the
-  Monocypher library). The join code contains a secret that changes every time a server is created. Without it,
-  nobody can join or read the traffic, and addresses that keep trying wrong codes get blocked for a minute.
-  The host also checks what players send: no moving during the countdown, no teleporting, no shooting faster than
-  the rifle allows. Only share your code with people you want in the game.
-- Public matchmaking with strangers needs a small always-online lobby list, and that isn't set up yet.
+- **Host a game**: pick a mode, choose **Public** (anyone can find it) or **Friends only**, click **Create Game**,
+  then **With bots** or **Players only**. Your game runs the match while you play, so nothing else has to stay open.
+  When you close the game or quit, the match ends for everyone.
+- **Invite friends**: in your room, click **Invite from Steam** to open the Steam overlay and pick friends. Friends can
+  also right-click you in their Steam friends list and choose **Join Game** while Sniper Duels is open.
+- **Join a game**: the **Open games** list shows your friends' games first (marked FRIEND), then public games
+  from anyone. It refreshes every few seconds.
+- No router setup: when two players can't connect directly, Steam sends the traffic through its relay servers.
+- **Security**: Steam encrypts every packet, and every player is a signed-in Steam account. The host only accepts
+  packets from players in its Steam lobby. The host also checks what players send: no moving during the countdown,
+  no teleporting, no shooting faster than the rifle allows.
+- **App ID 480**: while the game isn't on the Steam store it uses Valve's public test app, "Spacewar". That's why
+  Steam shows you as playing Spacewar. `steam_appid.txt` next to the .exe holds the number. If you ever put the game
+  on Steam, set your own App ID with `-DSTEAM_APP_ID=...` (or edit the default in `CMakeLists.txt`).
 
 ## Controls
 | Action | Keyboard / Mouse | Gamepad |
@@ -92,13 +94,18 @@ Each topic has its own folder under `src/`, with a `.hpp` (what other files can 
 | `ui/` | `Widgets` (buttons, text boxes), `Menus` (Tab menu), `Hud`, `MultiplayerMenu` |
 | `range/` | The shooting range sensitivity test |
 | `lobby/` | The lobby and duel pads |
-| `net/` | `Multiplayer` (shared), `Host`, `Client`, and `net_transport` (low-level networking and encryption) |
+| `net/` | `Multiplayer` (shared), `Host`, `Client`, and `net_transport` (Steam lobbies and Steam networking) |
 
 Files include each other relative to `src/`, for example `#include "game/Bots.hpp"`. Anything only used inside one
 `.cpp` stays `static` in that file; anything shared is declared in its header.
 
 ## Build
-You need a C++17 compiler, CMake 3.16 or newer and git. raylib downloads automatically.
+You need a C++17 compiler, CMake 3.18 or newer, git, and the **Steamworks SDK**. raylib downloads automatically.
+
+The Steamworks SDK can't be downloaded automatically (Valve's license). Get it from partner.steamgames.com (sign in
+with your Steam account and accept the SDK agreement; it's free), then either:
+- leave `steamworks_sdk_XXX.zip` in this folder or the folder above it, and CMake unzips it into `steamworks_sdk/`, or
+- unzip it yourself so `steamworks_sdk/sdk/public/steam/steam_api.h` exists.
 
 ```bash
 cmake -S . -B build
@@ -106,14 +113,19 @@ cmake --build build --config Release
 ./build/SniperDuels          # Windows: build\Release\SniperDuels.exe
 ```
 
-- **Windows**: install Visual Studio (with the "Desktop development with C++" workload) and CMake, then run the commands above in a Developer Command Prompt.
+The build copies `steam_api64.dll` (`libsteam_api.so` on Linux) and `steam_appid.txt` next to the game. Keep them
+together if you share the game with friends.
+
+- **Windows**: install Visual Studio (with the "Desktop development with C++" workload), open this folder, press Run.
 - **macOS**: `xcode-select --install` and `brew install cmake`.
 - **Linux (Debian/Ubuntu)**: `sudo apt install build-essential cmake git libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libgl1-mesa-dev`
 
+The `steamworks_sdk/` folder is in `.gitignore`: Valve only allows sharing the files in `redistributable_bin`, so
+don't upload the SDK itself.
+
 ## Notes and ideas for extending
-- Multiplayer is local against bots. Real online play would need a networking layer
-  (for example ENet) and a server-authoritative inventory. Without one, trade codes cannot
-  stop someone from making up skins.
+- Skins live in each player's save file, so trade codes can't stop someone from making up skins. Steam Inventory
+  could fix that if the game ever gets its own App ID.
 - raylib can also build for Android and the web (WebAssembly). Console builds need the
   official Xbox/PlayStation developer kits.
 - Set bot difficulty (Easy/Normal/Hard) and mouse sensitivity under Tab, then Settings.

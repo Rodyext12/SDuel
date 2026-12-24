@@ -9,11 +9,12 @@
 #include "skins/Skins.hpp"
 #include "world/World.hpp"
 
-void NetJoin(const std::string& ip, uint32_t secret) {
+void NetJoin(uint64_t lobbyId, const std::string& label) {
     NetLeave();
-    if (!transport::Connect(ip, NET_PORT, secret)) { net.status = "Couldn't use that address."; return; }
+    if (!transport::Available()) { net.status = "Steam isn't running. Open Steam, then restart the game to play online."; return; }
+    if (!transport::Connect(lobbyId)) { net.status = "Couldn't join that game."; return; }
     net.mode = 2;
-    net.status = "Connecting to " + ip + " ...";
+    net.status = "Joining " + label + " ...";
 }
 
 void NetClientHit(int victim, float dmg, bool head, const char* how) {
@@ -148,32 +149,46 @@ void NetClientInterpolate(float dt) {
     }
 }
 
+// We're out of the game, one way or another. Go back to the Multiplayer tab and say why.
+static void ClientDropped(int reason) {
+    bool was = net.connected;
+    std::string why = net.rejectWhy;
+    if (why.empty()) {
+        switch (reason) {
+            case transport::REASON_HOST_LEFT: why = "The host closed the game."; break;
+            case transport::REASON_LOBBY_FULL: why = "That game is full."; break;
+            case transport::REASON_NOT_JOINABLE: why = "That game isn't taking players right now (a match is probably running). Try again when it ends."; break;
+            case transport::REASON_NOT_OURS: why = "That isn't a Sniper Duels game."; break;
+            case transport::REASON_TIMEOUT: why = "Lost the connection to the host."; break;
+            case transport::REASON_JOIN_FAILED: why = "Couldn't join that game. It may have just closed."; break;
+            default: why = was ? "Disconnected from the host." : "Couldn't join that game."; break;
+        }
+    }
+    NetLeave();
+    GoToLobby();
+    net.status = why;
+    game.menu = MENU_HUB_MP;  // the Multiplayer tab shows the reason at the bottom
+    EnableCursor();
+}
+
 void NetClientHandle(const transport::Event& e) {
     if (e.type == transport::EV_CONNECT) {
         net.connected = true;
-        Wr w(C_HELLO); w.u8(NET_VERSION); w.str(PlayerName());
-        transport::Send(0, w.b, true);
+        net.helloT = 0;  // NetUpdate sends the hello
         net.status = "Connected. Joining the room...";
         return;
     }
     if (e.type == transport::EV_DISCONNECT) {
-        bool was = net.connected;
-        std::string why = e.reason == transport::REASON_BAD_CODE ? "Wrong code. Ask the host for their current code (it changes every time they create a server)."
-                                                          : net.rejectWhy;
-        NetLeave();
-        GoToLobby();
-        net.status = !why.empty() ? why
-                   : was ? "Disconnected from the host."
-                         : "Couldn't connect. Check the code, and ask the host to check their router (see their room screen).";
-        game.menu = MENU_HUB_MP;
-        EnableCursor();
-        Toast(net.status);
+        ClientDropped(e.reason);
         return;
     }
     if (e.data.empty()) return;
     Rd r(e.data);
     switch (e.data[0]) {
-        case S_REJECT: net.rejectWhy = r.str(); break;
+        case S_REJECT:   // the host said no; leave on our side, Steam doesn't tell us
+            net.rejectWhy = r.str();
+            ClientDropped(transport::REASON_NONE);
+            break;
         case S_ROOM: {
             net.perTeam = r.u8(); net.ffa = r.u8(); net.bots = r.u8(); r.u8();
             int n = r.u8();

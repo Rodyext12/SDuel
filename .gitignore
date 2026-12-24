@@ -7,3 +7,8 @@ CMakeSettings.json
 
 # Save file the game writes next to the exe
 sniperduels_save.txt
+
+# Steamworks SDK: Valve's license only allows sharing redistributable_bin, so keep the SDK off GitHub
+steamworks_sdk/
+steamworks_sdk*.zip
+steam_appid.txt

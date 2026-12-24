@@ -1,13 +1,14 @@
-// Shared multiplayer pieces: message format, join codes, and the per-frame network update.
+// Shared multiplayer pieces: message format, the games list, and the per-frame network update.
 #ifndef SD_NET_MULTIPLAYER_HPP
 #define SD_NET_MULTIPLAYER_HPP
 
 #include "core/types.hpp"
 #include "game/Fighter.hpp"
+#include "net/net_transport.hpp"
 
 enum MsgType : uint8_t { C_HELLO = 1, C_STATE, C_HIT, C_SHOT, S_ROOM, S_REJECT, S_START, S_SNAP, S_FEED, S_TRACER, S_TOROOM };
 
-static const int NET_PORT = 27015, DISC_PORT = 27016, NET_VERSION = 2;
+static const int NET_VERSION = 3;  // bump when messages change, so old and new copies of the game refuse each other
 
 struct Wr {
     std::vector<uint8_t> b;
@@ -17,7 +18,7 @@ struct Wr {
     void f32(float f) { uint32_t v; memcpy(&v, &f, 4); u32(v); }
     void q8(float f) { u8((int)roundf(Clamp(f, 0.f, 1.f) * 255)); }
     void v3(Vector3 v) { f32(v.x); f32(v.y); f32(v.z); }
-    void str(const std::string& s) { int n = std::min<int>((int)s.size(), 40); u8(n); b.insert(b.end(), s.begin(), s.begin() + n); }
+    void str(const std::string& s) { int n = std::min<int>((int)s.size(), 200); u8(n); b.insert(b.end(), s.begin(), s.begin() + n); }
 };
 
 struct Rd {
@@ -35,21 +36,18 @@ struct Rd {
 
 struct NetMember { int peer = 0; std::string name; int fighter = -1; float lastShot = -10, lastKnife = -10; };
 
-struct LanGame { std::string ip, name, mode; int players = 0, cap = 0; bool busy = false; float age = 0; int64_t secret = -1; };
-
 struct NetState {
     int mode = 0;  // 0 offline, 1 hosting, 2 joined someone
     bool connected = false, inRoom = false, inMatch = false;
-    float connectT = 0, sendT = 0, discT = 0, ipT = 0;
+    float connectT = 0, sendT = 0, listT = 0, infoT = 0, helloT = 0;
     std::vector<NetMember> members;  // host: everyone, you first. client: names, host first
     int perTeam = 1;
-    bool ffa = false, bots = true;
+    bool ffa = false, bots = true, friendsOnly = false;
     int myFighter = 0;               // client: index of my fighter on the host
     uint32_t spawnId = 0, lastSpawnId = 0;
-    uint32_t secret = 0;  // room secret, part of the join code; new for every server
     float clock = 0;
-    std::string status, rejectWhy, lanIP;
-    std::vector<LanGame> lan;
+    std::string status, rejectWhy;
+    std::vector<transport::Found> games;  // the Join list: friends' games first, then public ones
 };
 extern NetState net;
 
@@ -63,8 +61,6 @@ int NetCap();
 std::string ModeName(int perTeam, bool ffa);
 std::string PlayerName();
 int MapIdx(int i);
-std::string MakeCode(const std::string& ip, uint32_t secret);
-bool ParseCode(const std::string& in, std::string& ip, uint32_t& secret);
 void SendAll(const Wr& w, bool reliable, int except = -1);
 void PackFighter(Wr& w, const Fighter& f);
 FState ReadFighter(Rd& r);
