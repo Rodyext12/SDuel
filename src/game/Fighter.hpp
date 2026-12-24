@@ -1,0 +1,53 @@
+// A fighter (you, a bot or another player) and how they move: running, jumping, sliding, crouching.
+#ifndef SD_GAME_FIGHTER_HPP
+#define SD_GAME_FIGHTER_HPP
+
+#include "core/types.hpp"
+#include "skins/Skins.hpp"
+
+static const float RADIUS = 0.4f, GRAVITY = 20.f, JUMP_V = 7.2f, MOVE_SPEED = 7.5f;
+static const float EYE_STAND = 1.6f, EYE_CROUCH = 1.2f, EYE_SLIDE = 0.85f, SLIDE_TIME = 0.85f;
+static const int MAG_SIZE = 5;
+static const float BOLT_TIME = 1.1f, RELOAD_TIME = 2.2f, SCOPE_TIME = 0.14f;
+
+struct Fighter {
+    std::string name;
+    Vector3 pos{}, vel{};
+    float yaw = 0, pitch = 0;
+    int team = 0;
+    float hp = 100;
+    bool alive = true, isPlayer = false, grounded = false;
+    int weapon = W_SNIPER;
+    float fireCd = 0, knifeCd = 0, reloadT = 0, scopeT = 0, swapT = 0;
+    int ammo = MAG_SIZE;
+    bool wantScope = false;
+    float swingT = 0, recoilT = 0;
+    int swingSide = 1;
+    bool heavySwing = false;
+    int kills = 0, deaths = 0;
+    // Movement and animation
+    float eyeH = EYE_STAND, landDip = 0, walkPhase = 0;
+    bool sliding = false, crouchHeld = false;
+    float slideT = 0, slideCd = 0, slideSpeed = 0;
+    Vector3 slideDir{};
+    float deathT = 0, fallYaw = 0;
+    // Only bots use these
+    int target = -1;
+    float reactT = 0, strafeDir = 1, strafeT = 0, jumpT = 0, stuckT = 0, aimNoise = 0, crouchHoldT = 0;
+    Vector3 lastPos{};
+    float moveYawOffset = 0, avoidT = 0;
+    // Only used in online matches
+    int remote = -1;          // host: connection id of the player controlling this fighter (-1 = you or a bot)
+    Vector3 netPos{};         // client: latest position from the host, smoothed toward each frame
+    float netYaw = 0, netPitch = 0;
+};
+
+Vector3 Forward(float yaw, float pitch);
+Vector3 FlatForward(float yaw);
+Vector3 FlatRight(float yaw);
+Vector3 EyePos(const Fighter& f);
+float PoseLean(const Fighter& p);
+Vector3 HeadPos(const Fighter& p);
+void MoveFighter(Fighter& f, Vector3 wish, bool jump, bool crouch, float dt);
+
+#endif

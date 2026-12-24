@@ -1,0 +1,158 @@
+// Sniper Duels - a small arena shooter about quick-scoping and knife fights, built on raylib.
+//
+// Pretty much everything lives in this file. The only exception is the low-level networking,
+// which sits in net_transport.cpp so its Windows headers never meet raylib's.
+//
+// Rough order, top to bottom:
+//   skins + save file, maps, fighters + movement, game state, combat, bots, player input,
+//   drawing, menus, sensitivity coach, rounds, HUD, shooting range, lobby, multiplayer, main().
+
+#include "core/types.hpp"
+#include "net/net_transport.hpp"
+#include "core/Utils.hpp"
+#include "game/Fighter.hpp"
+#include "game/Game.hpp"
+#include "game/Rounds.hpp"
+#include "lobby/Lobby.hpp"
+#include "net/Multiplayer.hpp"
+#include "range/Range.hpp"
+#include "render/Scene.hpp"
+#include "render/ViewModel.hpp"
+#include "save/Profile.hpp"
+#include "skins/Skins.hpp"
+#include "ui/Hud.hpp"
+#include "ui/Menus.hpp"
+#include "ui/MultiplayerMenu.hpp"
+#include "ui/Widgets.hpp"
+#include "world/World.hpp"
+
+int main() {
+    SetConfigFlags(FLAG_MSAA_4X_HINT | FLAG_WINDOW_RESIZABLE | FLAG_VSYNC_HINT);
+    InitWindow(1280, 720, "Sniper Duels");
+    SetExitKey(KEY_NULL);
+    SetTargetFPS(144);
+    LoadProfile();
+    transport::Init();
+    GoToLobby();
+
+    while (!WindowShouldClose()) {
+        float dt = std::min(GetFrameTime(), 0.05f);
+        int sw = GetScreenWidth(), sh = GetScreenHeight();
+
+        NetUpdate(dt);
+        if (game.screen == SCR_LOBBY) UpdateLobby(dt);
+        else if (game.screen == SCR_RANGE) UpdateRange(dt);
+        else UpdateMatch(dt);
+
+        // Camera: first person, death cam, or spectating
+        bool firstPerson = game.screen == SCR_LOBBY || game.f[0].alive;
+        Camera3D cam{};
+        cam.up = {0, 1, 0};
+        cam.projection = CAMERA_PERSPECTIVE;
+        cam.fovy = 75.f;
+        if (firstPerson) {
+            Fighter& me = game.f[0];
+            Vector3 fwd = Forward(me.yaw, me.pitch + (game.screen != SCR_LOBBY ? view.punch : 0.f));
+            cam.position = EyePos(me);
+            cam.target = Vector3Add(cam.position, fwd);
+            if (game.screen != SCR_LOBBY) {
+                cam.up = Vector3RotateByAxisAngle({0, 1, 0}, fwd, view.camRoll);
+                cam.fovy = view.fov;
+            } else {
+                cam.fovy = 78.f;
+            }
+        } else if (game.deathCamT > 0 && game.killerId >= 0) {
+            // Death cam: pull back from your body and turn toward whoever got you.
+            Fighter& me = game.f[0];
+            Fighter& k = game.f[game.killerId];
+            Vector3 toK = Vector3Subtract(k.pos, me.pos);
+            toK.y = 0;
+            toK = Vector3Length(toK) > 0.01f ? Vector3Normalize(toK) : FlatForward(me.yaw);
+            float t = 1.f - game.deathCamT / 2.2f;
+            cam.position = Vector3Add(me.pos, Vector3Add(Vector3Scale(toK, -2.5f - t), {0, 2.2f + t, 0}));
+            cam.target = Vector3Lerp(Vector3Add(me.pos, {0, 0.5f, 0}), EyePos(k), Smooth(t * 1.5f));
+        } else {
+            if (game.spectate < 0 || !game.f[game.spectate].alive) {
+                game.spectate = -1;
+                for (size_t i = 0; i < game.f.size(); i++)
+                    if (game.f[i].alive && (game.ffa || game.f[i].team == game.f[0].team)) { game.spectate = (int)i; break; }
+                if (game.spectate < 0)
+                    for (size_t i = 0; i < game.f.size(); i++) if (game.f[i].alive) { game.spectate = (int)i; break; }
+            }
+            if (game.spectate >= 0) {
+                Fighter& v = game.f[game.spectate];
+                cam.position = Vector3Add(EyePos(v), Vector3Add(Vector3Scale(FlatForward(v.yaw), -3.f), {0, 0.8f, 0}));
+                cam.target = Vector3Add(EyePos(v), Vector3Scale(Forward(v.yaw, v.pitch), 10.f));
+            } else {
+                cam.position = {0, 20, -30};
+                cam.target = {0, 0, 0};
+            }
+        }
+        float scopeA = 0.f;
+        if (firstPerson && game.screen != SCR_LOBBY && game.f[0].weapon == W_SNIPER) scopeA = Smooth((game.f[0].scopeT - 0.55f) / 0.35f);
+        if (scopeA > 0.f) {
+            if (scopeRT.id == 0 || scopeRT.texture.width != sw || scopeRT.texture.height != sh) {
+                if (scopeRT.id) UnloadRenderTexture(scopeRT);
+                scopeRT = LoadRenderTexture(sw, sh);
+            }
+            Camera3D zc = cam;
+            zc.fovy = 78.f / 3.6f;
+            BeginTextureMode(scopeRT);
+            ClearBackground(skyBottom);
+            DrawRectangleGradientV(0, 0, sw, sh, skyTop, skyBottom);
+            DrawScene(zc, true);
+            EndTextureMode();
+        }
+
+        BeginDrawing();
+        ClearBackground(skyBottom);
+        DrawRectangleGradientV(0, 0, sw, sh, skyTop, skyBottom);
+
+        if (game.screen == SCR_LOBBY) {
+            DrawLobby3D(cam);
+            DrawLobbyHUD(cam, sw, sh);
+            if (game.menu == MENU_ROOM) {
+                MenuRoom(sw, sh);
+            } else if (game.menu != MENU_NONE) {
+                DrawHubTabs(sw);
+                if (game.menu == MENU_HUB_CASES) MenuCases(sw, sh);
+                else if (game.menu == MENU_HUB_INV) MenuInventory(sw, sh);
+                else if (game.menu == MENU_HUB_SETTINGS) MenuSettings(sw);
+                else if (game.menu == MENU_HUB_MP) MenuMultiplayer(sw, sh);
+            }
+        } else {
+            DrawScene(cam, firstPerson);
+            // Name tags over your teammates
+            for (size_t i = 1; i < game.f.size(); i++) {
+                const Fighter& o = game.f[i];
+                if (!o.alive || game.ffa || o.team != game.f[0].team) continue;
+                Vector3 hp = {o.pos.x, o.pos.y + 2.1f, o.pos.z};
+                if (Vector3DotProduct(Vector3Subtract(hp, cam.position), Vector3Subtract(cam.target, cam.position)) <= 0) continue;
+                Vector2 s = GetWorldToScreen(hp, cam);
+                TextC(o.name.c_str(), s.x, s.y, 14, Shade(TeamColor(o.team), 1.35f));
+            }
+            if (firstPerson) {
+                if (game.f[0].weapon != W_SNIPER || game.f[0].scopeT < 0.85f) DrawViewModel(game.f[0]);
+                if (scopeA > 0.f) DrawScopeOverlay(sw, sh, scopeA);
+            }
+            if (game.screen == SCR_RANGE) {
+                DrawRangeMarker(cam);
+                DrawRangeHUD(sw, sh, scopeA);
+            } else {
+                DrawMatchHUD(sw, sh, scopeA);
+            }
+        }
+        if (game.toastT > 0) {
+            game.toastT -= GetFrameTime();
+            int tw = MeasureText(game.toast.c_str(), 20);
+            DrawRectangle(sw / 2 - tw / 2 - 14, sh - 110, tw + 28, 36, {0, 0, 0, 200});
+            DrawText(game.toast.c_str(), sw / 2 - tw / 2, sh - 102, 20, WHITE);
+        }
+        EndDrawing();
+    }
+    SaveProfile();
+    NetLeave();
+    transport::Shutdown();
+    CloseWindow();
+    return 0;
+}

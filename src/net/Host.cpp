@@ -1,0 +1,188 @@
+#include "net/Host.hpp"
+#include "core/Utils.hpp"
+#include "game/Combat.hpp"
+#include "game/Fighter.hpp"
+#include "game/Game.hpp"
+#include "net/Multiplayer.hpp"
+#include "world/World.hpp"
+
+static void NetHostRoomBroadcast() {
+    Wr w(S_ROOM);
+    w.u8(net.perTeam); w.u8(net.ffa); w.u8(net.bots); w.u8(NetCap()); w.u8((int)net.members.size());
+    for (auto& m : net.members) w.str(m.name);
+    SendAll(w, true);
+}
+
+void NetHost(int perTeam, bool ffa, bool bots) {
+    NetLeave();
+    uint32_t secret = transport::RandomSecret();
+    if (!transport::Host(NET_PORT, 24, secret)) { net.status = "Couldn't start a server: port 27015 is already in use."; return; }
+    net.secret = secret;
+    net.mode = 1;
+    net.perTeam = perTeam; net.ffa = ffa; net.bots = bots;
+    net.inRoom = true;
+    net.members = {{0, PlayerName(), -1}};
+    net.lanIP = transport::LocalIP();
+    transport::DiscHostOpen(DISC_PORT);
+    transport::UpnpStart(NET_PORT);
+    game.menu = MENU_ROOM;
+    EnableCursor();
+}
+
+void NetOnSpawnRound() { if (NetIsHost()) net.spawnId++; }
+
+void NetHostStartMatch() {
+    int H = (int)net.members.size();
+    std::vector<Fighter> list;
+    std::vector<int> names(24);
+    for (int i = 0; i < 24; i++) names[i] = i;
+    std::shuffle(names.begin(), names.end(), rng);
+    int nb = 0;
+    auto human = [&](int k, int team) {
+        Fighter f;
+        f.name = net.members[k].name; f.team = team; f.isPlayer = (k == 0);
+        f.remote = k == 0 ? -1 : net.members[k].peer;
+        net.members[k].fighter = (int)list.size();
+        list.push_back(f);
+    };
+    auto bot = [&](int team) { Fighter f; f.name = BOT_NAMES[names[nb++ % 24]]; f.team = team; list.push_back(f); };
+    int perTeam, numTeams;
+    if (net.ffa) {
+        for (int k = 0; k < H; k++) human(k, k);
+        if (net.bots) while ((int)list.size() < 6) bot((int)list.size());
+        numTeams = (int)list.size();
+        perTeam = 1;
+    } else {
+        perTeam = net.bots ? net.perTeam : (H + 1) / 2;
+        for (int t = 0; t < 2; t++) {   // players alternate teams, bots fill what's left
+            int count = 0;
+            for (int k = t; k < H; k += 2) { human(k, t); count++; }
+            if (net.bots) for (; count < perTeam; count++) bot(t);
+        }
+        numTeams = 2;
+    }
+    BeginMatch(list, perTeam, net.ffa, numTeams);
+    net.inMatch = true;
+    for (int k = 1; k < H; k++) {
+        Wr w(S_START);
+        w.u8(perTeam); w.u8(net.ffa); w.u8(numTeams); w.u8((int)list.size());
+        for (auto& f : list) { w.str(f.name); w.u8(f.team); w.u8(f.remote >= 0 || f.isPlayer); }
+        w.u8(net.members[k].fighter);
+        transport::Send(net.members[k].peer, w.b, true);
+    }
+}
+
+void NetHostBackToRoom() {
+    Wr w(S_TOROOM);
+    SendAll(w, true);
+    net.inMatch = false;
+    for (auto& m : net.members) m.fighter = -1;
+    GoToLobby();
+    game.menu = MENU_ROOM;
+    EnableCursor();
+    NetHostRoomBroadcast();
+}
+
+void NetHostSnapshot() {
+    Wr w(S_SNAP);
+    w.u8(game.phase); w.f32(game.phaseT); w.f32(game.roundClock); w.u8(game.round); w.u32(net.spawnId);
+    w.u8(game.numTeams);
+    for (int t = 0; t < game.numTeams; t++) w.u8(game.score[t]);
+    w.u8(game.roundWinner + 1); w.u8(game.reasonCode); w.u8(game.matchWinner + 1);
+    w.u8((int)game.f.size());
+    for (auto& f : game.f) { PackFighter(w, f); w.u8((int)Clamp(f.hp, 0.f, 255.f)); w.f32(f.fallYaw); }
+    SendAll(w, false);
+}
+
+void NetOnKill(int victim, int attacker, int weapon, bool head) {
+    if (!NetIsHost()) return;
+    Wr w(S_FEED);
+    w.u8(attacker); w.u8(victim); w.u8(weapon); w.u8(head);
+    SendAll(w, true);
+}
+
+void NetOnTracer(int shooter, Vector3 a, Vector3 b, Color) {
+    if (NetIsHost()) { Wr w(S_TRACER); w.v3(a); w.v3(b); SendAll(w, false); }
+    else if (NetIsClient() && shooter == 0) { Wr w(C_SHOT); w.v3(a); w.v3(b); transport::Send(0, w.b, true); }
+}
+
+void NetHostHandle(const transport::Event& e) {
+    int mi = -1;
+    for (size_t k = 1; k < net.members.size(); k++) if (net.members[k].peer == e.peer) mi = (int)k;
+    if (e.type == transport::EV_CONNECT) return;  // wait for their hello
+    if (e.type == transport::EV_DISCONNECT) {
+        if (mi < 0) return;
+        NetMember m = net.members[mi];
+        net.members.erase(net.members.begin() + mi);
+        if (net.inMatch && m.fighter >= 0 && m.fighter < (int)game.f.size()) {
+            Fighter& f = game.f[m.fighter];   // a bot takes over, or the slot stays empty
+            f.remote = -1;
+            if (net.bots) f.name += " (BOT)";
+            else { f.alive = false; f.hp = 0; f.name += " (LEFT)"; }
+        }
+        Toast(m.name + " left");
+        NetHostRoomBroadcast();
+        return;
+    }
+    if (e.data.empty()) return;
+    Rd r(e.data);
+    switch (e.data[0]) {
+        case C_HELLO: {
+            int ver = r.u8();
+            std::string raw = r.str(), name;
+            for (char ch : raw) if (isalnum((unsigned char)ch) || ch == '_') name += ch;
+            if (name.empty()) name = "Player";
+            std::string why;
+            if (ver != NET_VERSION) why = "The host has a different version of the game.";
+            else if (net.inMatch) why = "A match is already in progress. Try again when it ends.";
+            else if ((int)net.members.size() >= NetCap()) why = "The room is full.";
+            if (!why.empty()) {
+                Wr w(S_REJECT); w.str(why);
+                transport::Send(e.peer, w.b, true);
+                transport::Kick(e.peer);
+                return;
+            }
+            if (mi < 0) net.members.push_back({e.peer, name, -1});
+            Toast(name + " joined");
+            NetHostRoomBroadcast();
+        } break;
+        case C_STATE: {
+            if (mi < 0 || !net.inMatch) break;
+            uint32_t sid = r.u32();
+            FState s = ReadFighter(r);
+            int fi = net.members[mi].fighter;
+            if (!r.ok || sid != net.spawnId || fi < 0 || fi >= (int)game.f.size()) break;
+            Fighter& f = game.f[fi];
+            if (!f.alive || f.remote < 0) break;
+            Vector3 np = {Clamp(s.pos.x, -ARENA_X, ARENA_X), Clamp(s.pos.y, 0.f, 10.f), Clamp(s.pos.z, -ARENA_Z, ARENA_Z)};
+            if (game.phase == PH_FREEZE) np = {f.pos.x, np.y, f.pos.z};      // no moving before the round starts
+            if (Vector3Distance(np, f.pos) > 3.f && game.phase != PH_FREEZE) break;  // impossible jump: ignore it
+            f.pos = np;
+            f.yaw = s.yaw; f.pitch = s.pitch;
+            ApplyLook(f, s);
+        } break;
+        case C_HIT: {
+            if (mi < 0 || !net.inMatch || game.phase != PH_LIVE) break;
+            int v = r.u8(); float dmg = r.f32(); bool head = r.u8(); int how = r.u8();
+            // Rate limits: nobody can shoot faster than the bolt cycles or swing faster than the knife allows.
+            NetMember& mem = net.members[mi];
+            if (how == 0) { if (net.clock - mem.lastShot < BOLT_TIME * 0.8f) break; mem.lastShot = net.clock; }
+            else { if (net.clock - mem.lastKnife < 0.35f) break; mem.lastKnife = net.clock; }
+            int a = net.members[mi].fighter;
+            if (!r.ok || a < 0 || a >= (int)game.f.size() || v >= (int)game.f.size()) break;
+            Fighter &att = game.f[a], &vic = game.f[v];
+            if (!att.alive || !vic.alive || att.team == vic.team) break;
+            if (how == 0) dmg = 100.f;
+            else if (Vector3Distance(att.pos, vic.pos) > 4.5f) break;  // knife reach (with some slack for lag)
+            Damage(v, a, Clamp(dmg, 0.f, 100.f), head, how == 0 ? "SNIPER" : how == 2 ? "BACKSTAB" : "KNIFE");
+        } break;
+        case C_SHOT: {
+            if (mi < 0 || !net.inMatch) break;
+            Vector3 a = r.v3(), b = r.v3();
+            if (!r.ok) break;
+            game.tracers.push_back({a, b, 0.35f, {255, 120, 90, 255}});
+            Wr w(S_TRACER); w.v3(a); w.v3(b);
+            SendAll(w, false, e.peer);
+        } break;
+    }
+}

@@ -1,0 +1,198 @@
+#include "net/Client.hpp"
+#include "core/Utils.hpp"
+#include "game/Fighter.hpp"
+#include "game/Game.hpp"
+#include "game/Rounds.hpp"
+#include "net/Multiplayer.hpp"
+#include "render/ViewModel.hpp"
+#include "save/Profile.hpp"
+#include "skins/Skins.hpp"
+#include "world/World.hpp"
+
+void NetJoin(const std::string& ip, uint32_t secret) {
+    NetLeave();
+    if (!transport::Connect(ip, NET_PORT, secret)) { net.status = "Couldn't use that address."; return; }
+    net.mode = 2;
+    net.status = "Connecting to " + ip + " ...";
+}
+
+void NetClientHit(int victim, float dmg, bool head, const char* how) {
+    Wr w(C_HIT);
+    w.u8(MapIdx(victim)); w.f32(dmg); w.u8(head); w.u8(how[0] == 'S' ? 0 : how[0] == 'B' ? 2 : 1);
+    transport::Send(0, w.b, true);
+}
+
+static void NetClientRoundReset() {
+    BuildArena((game.round - 1) % 2);
+    for (auto& p : game.f) {
+        p.vel = {0, 0, 0}; p.hp = 100; p.alive = true; p.weapon = W_SNIPER; p.ammo = MAG_SIZE;
+        p.fireCd = 0; p.knifeCd = 0; p.reloadT = 0; p.scopeT = 0; p.wantScope = false; p.swapT = 0;
+        p.eyeH = EYE_STAND; p.sliding = false; p.slideCd = 0; p.landDip = 0; p.deathT = 0;
+        p.swingT = 0; p.recoilT = 0; p.crouchHeld = false;
+    }
+    game.tracers.clear();
+    game.fadeInT = game.round > 1 ? 0.6f : 0.f;
+    game.labelT = 2.5f; game.bannerT = 0; game.roundKills = 0; game.killPopT = 0;
+    game.spectate = -1; game.deathCamT = 0;
+    view = ViewAnim{};
+}
+
+static void NetClientStart(Rd& r) {
+    int perTeam = r.u8(); bool ffa = r.u8(); int numTeams = r.u8(); int n = r.u8();
+    std::vector<Fighter> list(n);
+    for (auto& f : list) { f.name = r.str(); f.team = r.u8(); f.remote = r.u8() ? 0 : -1; }
+    int mine = r.u8();
+    if (!r.ok || n <= 0 || mine >= n || numTeams <= 0) return;
+    net.myFighter = mine;
+    std::vector<Fighter> local(n);
+    for (int i = 0; i < n; i++) local[MapIdx(i)] = list[i];
+    for (auto& f : local) f.isPlayer = false;
+    local[0].isPlayer = true;
+    local[0].remote = -1;
+    game.f = local;
+    game.ffa = ffa; game.perTeam = perTeam; game.numTeams = numTeams;
+    game.score.assign(numTeams, 0);
+    game.round = 1; game.coinsEarned = 0; game.coachFlicks = 0; game.habit = Game::Habit{}; game.skillDelta = 0;
+    game.feed.clear(); game.matchWinner = -1; game.roundWinner = -1;
+    game.screen = SCR_MATCH; game.menu = MENU_NONE; game.phase = PH_FREEZE; game.phaseT = 4;
+    BuildArena(0);
+    net.inMatch = true;
+    net.lastSpawnId = 0;
+    DisableCursor();
+}
+
+static void NetClientSnapshot(Rd& r) {
+    int phase = r.u8(); float phaseT = r.f32(), clock = r.f32(); int round = r.u8(); uint32_t sid = r.u32();
+    int nt = r.u8();
+    std::vector<int> sc(nt);
+    for (auto& v : sc) v = r.u8();
+    int rw = r.u8() - 1, reason = r.u8(), mw = r.u8() - 1, n = r.u8();
+    if (!r.ok || n != (int)game.f.size() || nt != game.numTeams) return;
+    std::vector<FState> st(n);
+    std::vector<float> hp(n), fy(n);
+    for (int i = 0; i < n; i++) { st[i] = ReadFighter(r); hp[i] = (float)r.u8(); fy[i] = r.f32(); }
+    if (!r.ok) return;
+    game.round = round; game.score = sc; game.roundClock = clock; game.phaseT = phaseT; game.roundWinner = rw; game.matchWinner = mw;
+    bool newRound = sid != net.lastSpawnId;
+    if (newRound) { net.lastSpawnId = sid; NetClientRoundReset(); }
+    for (int i = 0; i < n; i++) {
+        int li = MapIdx(i);
+        Fighter& f = game.f[li];
+        const FState& s = st[i];
+        bool alive = s.flags & 1;
+        if (li == 0) {   // me: the host only decides my health, death and spawn point
+            if (newRound) { f.pos = s.pos; f.yaw = s.yaw; f.pitch = s.pitch; f.alive = alive; }
+            if (hp[i] < f.hp && alive) game.damageFlash = 0.5f;
+            f.hp = hp[i];
+            if (f.alive && !alive) { f.alive = false; f.deathT = 0; f.fallYaw = fy[i]; }
+        } else {
+            if (newRound || (!f.alive && alive) || Vector3Distance(f.pos, s.pos) > 4.f) { f.pos = s.pos; f.yaw = s.yaw; f.pitch = s.pitch; }
+            f.netPos = s.pos; f.netYaw = s.yaw; f.netPitch = s.pitch;
+            ApplyLook(f, s);
+            f.hp = hp[i];
+            if (f.alive && !alive) { f.deathT = 0; f.fallYaw = fy[i]; }
+            f.alive = alive;
+        }
+    }
+    if (phase != (int)game.phase) {
+        int old = game.phase;
+        game.phase = (Phase)phase;
+        if (old == PH_FREEZE && phase == PH_LIVE) game.bannerT = 2.2f;
+        if (phase == PH_ROUND_END || phase == PH_MATCH_END) {
+            game.roundReason = ReasonText(rw, reason);
+            if (rw >= 0 && rw == game.f[0].team) game.coinsEarned += 5;
+        }
+        if (phase == PH_MATCH_END) {
+            bool won = mw == game.f[0].team;
+            game.coinsEarned += won ? 100 : 30;
+            profile.coins += game.coinsEarned;
+            if (won) profile.wins++; else profile.losses++;
+            if (game.coachFlicks >= COACH_MIN_FLICKS) profile.coachMatches++;
+            SaveProfile();
+            EnableCursor();
+        }
+    }
+}
+
+static void NetClientFeed(Rd& r) {
+    int k = r.u8(), v = r.u8(), weapon = r.u8();
+    bool head = r.u8();
+    if (!r.ok || k >= (int)game.f.size() || v >= (int)game.f.size()) return;
+    int lk = MapIdx(k), lv = MapIdx(v);
+    Fighter &a = game.f[lk], &vic = game.f[lv];
+    game.feed.push_back({a.name, vic.name, a.team, vic.team, weapon ? W_KNIFE : W_SNIPER, head, 5.f});
+    if (game.feed.size() > 6) game.feed.erase(game.feed.begin());
+    if (vic.alive) {
+        Vector3 away = Vector3Subtract(vic.pos, a.pos);
+        vic.alive = false; vic.hp = 0; vic.deathT = 0; vic.sliding = false;
+        vic.fallYaw = atan2f(away.x, away.z);
+    }
+    vic.deaths++;
+    a.kills++;
+    if (lv == 0) { game.deathCamT = 2.2f; game.killerId = lk; game.damageFlash = 0.5f; }
+    if (lk == 0) {
+        game.killPopT = 2.2f; game.killPopName = vic.name; game.killPopHead = head;
+        game.coinsEarned += 10; game.roundKills++;
+        game.hitMarkerT = 0.25f; game.hitWasKill = true;
+    }
+}
+
+void NetClientInterpolate(float dt) {
+    float a = Clamp(dt * 15.f, 0.f, 1.f);
+    for (size_t i = 1; i < game.f.size(); i++) {
+        Fighter& f = game.f[i];
+        if (!f.alive) continue;
+        f.pos = Vector3Lerp(f.pos, f.netPos, a);
+        f.yaw += WrapAngle(f.netYaw - f.yaw) * a;
+        f.pitch = Lerp(f.pitch, f.netPitch, a);
+    }
+}
+
+void NetClientHandle(const transport::Event& e) {
+    if (e.type == transport::EV_CONNECT) {
+        net.connected = true;
+        Wr w(C_HELLO); w.u8(NET_VERSION); w.str(PlayerName());
+        transport::Send(0, w.b, true);
+        net.status = "Connected. Joining the room...";
+        return;
+    }
+    if (e.type == transport::EV_DISCONNECT) {
+        bool was = net.connected;
+        std::string why = e.reason == transport::REASON_BAD_CODE ? "Wrong code. Ask the host for their current code (it changes every time they create a server)."
+                                                          : net.rejectWhy;
+        NetLeave();
+        GoToLobby();
+        net.status = !why.empty() ? why
+                   : was ? "Disconnected from the host."
+                         : "Couldn't connect. Check the code, and ask the host to check their router (see their room screen).";
+        game.menu = MENU_HUB_MP;
+        EnableCursor();
+        Toast(net.status);
+        return;
+    }
+    if (e.data.empty()) return;
+    Rd r(e.data);
+    switch (e.data[0]) {
+        case S_REJECT: net.rejectWhy = r.str(); break;
+        case S_ROOM: {
+            net.perTeam = r.u8(); net.ffa = r.u8(); net.bots = r.u8(); r.u8();
+            int n = r.u8();
+            net.members.clear();
+            for (int k = 0; k < n; k++) net.members.push_back({0, r.str(), -1});
+            if (!net.inRoom && r.ok) {
+                net.inRoom = true;
+                if (game.screen == SCR_LOBBY) { game.menu = MENU_ROOM; EnableCursor(); }
+            }
+        } break;
+        case S_START: NetClientStart(r); break;
+        case S_SNAP: if (net.inMatch) NetClientSnapshot(r); break;
+        case S_FEED: if (net.inMatch) NetClientFeed(r); break;
+        case S_TRACER: if (net.inMatch) { Vector3 a = r.v3(), b = r.v3(); if (r.ok) game.tracers.push_back({a, b, 0.35f, {255, 120, 90, 255}}); } break;
+        case S_TOROOM:
+            net.inMatch = false;
+            GoToLobby();
+            game.menu = MENU_ROOM;
+            EnableCursor();
+            break;
+    }
+}

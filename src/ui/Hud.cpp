@@ -1,0 +1,238 @@
+#include "ui/Hud.hpp"
+#include "core/Utils.hpp"
+#include "game/Fighter.hpp"
+#include "game/Game.hpp"
+#include "net/Host.hpp"
+#include "net/Multiplayer.hpp"
+#include "save/Profile.hpp"
+#include "skins/Skins.hpp"
+#include "ui/Widgets.hpp"
+
+RenderTexture2D scopeRT{};
+
+// Zoomed view inside the lens; the normal view stays visible (dimmed) around it.
+void DrawScopeOverlay(int sw, int sh, float a) {
+    float R = sh * 0.31f * Lerp(0.9f, 1.f, a);
+    Vector2 c{sw / 2.f, sh / 2.f};
+    DrawRing(c, R, sqrtf((float)sw * sw + (float)sh * sh), 0, 360, 96, Fade({8, 10, 14, 255}, 0.55f * a));
+    rlDisableBackfaceCulling();
+    rlSetTexture(scopeRT.texture.id);
+    rlBegin(RL_TRIANGLES);
+    rlColor4ub(255, 255, 255, (unsigned char)(255 * a));
+    const int N = 72;
+    for (int i = 0; i < N; i++) {
+        float a0 = i * 2 * PI / N, a1 = (i + 1) * 2 * PI / N;
+        Vector2 pts[3] = {c, {c.x + cosf(a0) * R, c.y + sinf(a0) * R}, {c.x + cosf(a1) * R, c.y + sinf(a1) * R}};
+        for (auto& q : pts) { rlTexCoord2f(q.x / sw, 1.f - q.y / sh); rlVertex2f(q.x, q.y); }
+    }
+    rlEnd();
+    rlSetTexture(0);
+    rlEnableBackfaceCulling();
+    for (int k = 0; k < 8; k++)
+        DrawRing(c, R - (k + 1) * 3.f, R - k * 3.f, 0, 360, 96, Fade({6, 30, 40, 255}, 0.3f * (1.f - k / 8.f) * a));
+    DrawRing(c, R, R + 6, 0, 360, 96, Fade({20, 22, 28, 255}, a));
+    DrawRing(c, R - 2, R, 0, 360, 96, Fade({90, 200, 210, 255}, 0.6f * a));
+    // Reticle: thin crosshair with a gap, a red chevron at the aim point, and range ticks below it.
+    Color rc = Fade({10, 10, 12, 255}, a);
+    float gap = 14;
+    DrawLineEx({c.x - R, c.y}, {c.x - gap, c.y}, 1.5f, rc);
+    DrawLineEx({c.x + gap, c.y}, {c.x + R, c.y}, 1.5f, rc);
+    DrawLineEx({c.x, c.y - R}, {c.x, c.y - gap}, 1.5f, rc);
+    DrawLineEx({c.x, c.y + gap}, {c.x, c.y + R}, 1.5f, rc);
+    Color ch = Fade({235, 84, 60, 255}, a);
+    DrawLineEx({c.x, c.y}, {c.x - 9, c.y + 10}, 2.f, ch);
+    DrawLineEx({c.x, c.y}, {c.x + 9, c.y + 10}, 2.f, ch);
+    for (int k = 1; k <= 3; k++) {
+        float y = c.y + gap + 16.f * k, w = 11.f - k * 2.f;
+        DrawLineEx({c.x - w, y}, {c.x + w, y}, 1.5f, rc);
+    }
+}
+
+// Slides two dark panels in from the sides (t = 0 open, 1 closed): the transition between rounds.
+static void DrawWipe(int sw, int sh, float t) {
+    if (t <= 0) return;
+    int w = (int)(sw / 2.f * t) + 1;
+    DrawRectangle(0, 0, w, sh, {14, 16, 20, 255});
+    DrawRectangle(sw - w, 0, w, sh, {14, 16, 20, 255});
+}
+
+void DrawMatchHUD(int sw, int sh, float scopeA) {
+    Fighter& me = game.f[0];
+    float cx = sw / 2.f, cy = sh / 2.f;
+    int ally = me.team;
+    Color ac = Shade(TeamColor(ally), 1.1f);
+    Color ec = game.ffa ? Color{235, 110, 90, 255} : Shade(TeamColor(1 - ally), 1.1f);
+    Color panel{18, 20, 26, 200};
+    int myScore = game.score[ally], theirScore = 0;
+    for (int t = 0; t < game.numTeams; t++) if (t != ally) theirScore = std::max(theirScore, game.score[t]);
+    int allyAlive = 0, enemyAlive = 0;
+    for (auto& f : game.f) if (f.alive) (f.team == ally ? allyAlive : enemyAlive)++;
+
+    // Top: score bar, round pips, players left
+    Rectangle bar{cx - 170, 12, 340, 44};
+    DrawRectangleRounded(bar, 0.4f, 8, panel);
+    DrawRectangleRounded({bar.x, bar.y, 92, bar.height}, 0.4f, 8, Fade(ac, 0.9f));
+    DrawRectangleRounded({bar.x + bar.width - 92, bar.y, 92, bar.height}, 0.4f, 8, Fade(ec, 0.9f));
+    TextC(TextFormat("%d", myScore), bar.x + 46, bar.y + 7, 30, WHITE);
+    TextC(TextFormat("%d", theirScore), bar.x + bar.width - 46, bar.y + 7, 30, WHITE);
+    float clock = std::max(0.f, game.roundClock);
+    TextC(TextFormat("%d:%02d", (int)clock / 60, (int)clock % 60), cx, bar.y + 5, 22, WHITE);
+    TextC(TextFormat("ROUND %d  -  FIRST TO 6", game.round), cx, bar.y + 30, 10, {200, 204, 214, 255});
+    for (int k = 0; k < TEAM_TARGET_SCORE; k++) {
+        DrawRectangleRounded({bar.x + 80 - k * 14.f, bar.y + 52, 10, 5}, 1.f, 4, k < myScore ? ac : Fade(WHITE, 0.25f));
+        DrawRectangleRounded({bar.x + bar.width - 90 + k * 14.f, bar.y + 52, 10, 5}, 1.f, 4, k < theirScore ? ec : Fade(WHITE, 0.25f));
+    }
+    TextC(TextFormat("%d LEFT", allyAlive), bar.x + 46, bar.y + 62, 10, ac);
+    TextC(TextFormat("%d LEFT", enemyAlive), bar.x + bar.width - 46, bar.y + 62, 10, ec);
+
+    // Round start: countdown ring, then GO!
+    if (game.phase == PH_FREEZE) {
+        float t = std::max(0.f, game.phaseT), frac = t - floorf(t);
+        int n = std::max(1, (int)ceilf(t));
+        float r = 40 + 16 * frac;
+        DrawRing({cx, cy - 120}, r - 4, r, 0, 360 * frac, 64, Fade(WHITE, 0.85f));
+        TextC(TextFormat("%d", n), cx, cy - 140, 40, WHITE);
+        TextC("GET READY", cx, cy - 66, 14, {220, 224, 232, 255});
+    } else if (game.bannerT > 1.4f) {
+        float t = 2.2f - game.bannerT;
+        float sc = 1.f + (1.f - Smooth(t / 0.15f)) * 0.6f, a = 1.f - Smooth((t - 0.5f) / 0.3f);
+        TextC("GO!", cx, cy - 150, (int)(56 * sc), Fade(ac, a));
+    }
+
+    // Kill feed, top right
+    for (size_t i = 0; i < game.feed.size(); i++) {
+        const FeedItem& fi = game.feed[i];
+        float a = Clamp(fi.t / 0.4f, 0, 1);
+        int kw = MeasureText(fi.killer.c_str(), 14), vw = MeasureText(fi.victim.c_str(), 14);
+        float w = kw + vw + 62.f, x = sw - 16 - w, y = 70 + i * 28.f;
+        bool mine = fi.killer == me.name || fi.victim == me.name;
+        DrawRectangleRounded({x, y, w, 24}, 0.3f, 6, Fade({18, 20, 26, 255}, 0.72f * a));
+        if (mine) DrawRectangleRoundedLinesEx({x, y, w, 24}, 0.3f, 6, 1.5f, Fade(WHITE, 0.6f * a));
+        DrawText(fi.killer.c_str(), (int)x + 10, (int)y + 5, 14, Fade(Shade(TeamColor(fi.kTeam), 1.25f), a));
+        DrawSkinPreview(nullptr, fi.weapon, {x + 17 + kw, y + 7, 26, 10});
+        if (fi.head) DrawCircle((int)(x + 46 + kw), (int)y + 6, 3, {235, 84, 60, 255});
+        DrawText(fi.victim.c_str(), (int)(x + w - vw - 10), (int)y + 5, 14, Fade(Shade(TeamColor(fi.vTeam), 1.25f), a));
+    }
+
+    // "ELIMINATED" when you get a kill
+    if (game.killPopT > 0) {
+        float t = 2.2f - game.killPopT, a = Clamp(game.killPopT / 0.4f, 0, 1);
+        float sc = 1.f + 0.3f * (1.f - Smooth(t / 0.12f));
+        std::string vn = game.killPopName;
+        for (auto& ch : vn) ch = (char)toupper((unsigned char)ch);
+        TextC("ELIMINATED", cx, cy + 66, (int)(22 * sc), Fade(WHITE, a));
+        TextC(vn.c_str(), cx, cy + 94, 14, Fade(ec, a));
+        DrawRectangleRounded({cx - 40, cy + 114, 80, 20}, 0.5f, 6, Fade({250, 200, 70, 255}, 0.9f * a));
+        TextC(game.killPopHead ? "+10  HEAD" : "+10", cx, cy + 118, 12, Fade(BLACK, a));
+    }
+
+    DrawText(TextFormat("%d FPS", GetFPS()), 10, 8, 10, Fade(WHITE, 0.6f));
+    if (me.alive) {
+        if (scopeA < 0.05f) { DrawCircle((int)cx, (int)cy, 3.2f, Fade(BLACK, 0.4f)); DrawCircle((int)cx, (int)cy, 2.2f, WHITE); }
+        if (me.weapon == W_SNIPER && me.ammo <= 2 && me.reloadT <= 0) TextC("PRESS R TO RELOAD", cx, cy + 34, 12, Fade(WHITE, 0.85f));
+        // Bottom left: your name and health
+        std::string nm = profile.name.empty() ? "PLAYER" : profile.name;
+        for (auto& ch : nm) ch = (char)toupper((unsigned char)ch);
+        float hx = 24, hy = sh - 84.f;
+        DrawText(nm.c_str(), (int)hx + 2, (int)hy - 18, 12, {210, 214, 222, 255});
+        DrawRectangleRounded({hx, hy, 236, 58}, 0.25f, 8, panel);
+        Color hc = me.hp > 35 ? WHITE : ec;
+        DrawText(TextFormat("%d", (int)me.hp), (int)hx + 14, (int)hy + 11, 36, hc);
+        DrawText("HP", (int)hx + 84, (int)hy + 30, 12, LIGHTGRAY);
+        DrawRectangleRounded({hx + 110, hy + 25, 110, 9}, 1.f, 6, {50, 54, 64, 255});
+        if (me.hp > 0) DrawRectangleRounded({hx + 110, hy + 25, 110 * me.hp / 100.f, 9}, 1.f, 6, me.hp > 35 ? ac : ec);
+        // Bottom right: weapon, skin and ammo
+        float wx = sw - 260.f, wy = sh - 84.f;
+        const Skin* sk = EquippedSkin(me.weapon);
+        DrawText("[1] SNIPER   [2] KNIFE", (int)wx + 2, (int)wy - 18, 12, {210, 214, 222, 255});
+        DrawRectangleRounded({wx, wy, 236, 58}, 0.25f, 8, panel);
+        DrawText(me.weapon == W_SNIPER ? "SNIPER" : "KNIFE", (int)wx + 14, (int)wy + 9, 20, WHITE);
+        DrawText(sk ? CATALOG[sk->cat].name : "Default", (int)wx + 14, (int)wy + 34, 12, sk ? RARITY_COLOR[CATALOG[sk->cat].rarity] : GRAY);
+        if (me.weapon == W_SNIPER) {
+            if (me.reloadT > 0) {
+                DrawText("RELOADING", (int)wx + 128, (int)wy + 14, 14, WHITE);
+                DrawRectangleRounded({wx + 128, wy + 36, 92, 6}, 1.f, 4, {50, 54, 64, 255});
+                DrawRectangleRounded({wx + 128, wy + 36, 92 * (1.f - me.reloadT / RELOAD_TIME), 6}, 1.f, 4, ac);
+            } else {
+                for (int k = 0; k < MAG_SIZE; k++)
+                    DrawRectangleRounded({wx + 140 + k * 16.f, wy + 13, 9, 32}, 0.4f, 4, k < me.ammo ? Color{250, 200, 70, 255} : Fade(WHITE, 0.18f));
+            }
+        } else {
+            DrawSkinPreview(sk, W_KNIFE, {wx + 128, wy + 18, 92, 22});
+        }
+    } else {
+        int s = game.spectate;
+        if (game.deathCamT > 0 && game.killerId >= 0)
+            TextC(TextFormat("TAKEN OUT BY %s", game.f[game.killerId].name.c_str()), cx, sh - 120.f, 22, ec);
+        else
+            TextC(s >= 0 ? TextFormat("WATCHING %s  (CLICK TO SWITCH)", game.f[s].name.c_str()) : "YOU'RE OUT THIS ROUND", cx, sh - 120.f, 18, WHITE);
+    }
+
+    // Hit marker
+    if (game.hitMarkerT > 0) {
+        Color c = game.hitWasKill ? Color{235, 84, 60, 255} : WHITE;
+        float o = 8, l = 7;
+        DrawLineEx({cx - o, cy - o}, {cx - o - l, cy - o - l}, 2, c);
+        DrawLineEx({cx + o, cy - o}, {cx + o + l, cy - o - l}, 2, c);
+        DrawLineEx({cx - o, cy + o}, {cx - o - l, cy + o + l}, 2, c);
+        DrawLineEx({cx + o, cy + o}, {cx + o + l, cy + o + l}, 2, c);
+    }
+    if (game.damageFlash > 0) DrawRectangle(0, 0, sw, sh, {200, 40, 30, (unsigned char)(game.damageFlash * 150)});
+
+    // Round over: a banner across the middle, then the wipe into the next round
+    if (game.phase == PH_ROUND_END) {
+        float t = 3.5f - game.phaseT, a = Smooth(t / 0.25f);
+        bool drawn = game.roundWinner < 0, win = game.roundWinner == ally;
+        const char* word = drawn ? "DRAW" : (win ? "ROUND WON" : "ROUND LOST");
+        Color wc = drawn ? WHITE : (win ? ac : ec);
+        float h = 130 * a, top = cy - 45 - h / 2;
+        DrawRectangle(0, (int)top, sw, (int)h, Fade({12, 14, 18, 255}, 0.82f));
+        DrawRectangle(0, (int)top, sw, 3, wc);
+        DrawRectangle(0, (int)(top + h) - 3, sw, 3, wc);
+        if (a > 0.6f) {
+            TextC(word, cx, cy - 98, 40, wc);
+            TextC(TextFormat("%d  -  %d", myScore, theirScore), cx, cy - 52, 22, WHITE);
+            TextC(game.roundReason.c_str(), cx, cy - 22, 12, {200, 204, 214, 255});
+        }
+        DrawWipe(sw, sh, Smooth((0.6f - game.phaseT) / 0.6f));
+    }
+    if (game.fadeInT > 0) DrawWipe(sw, sh, Smooth(game.fadeInT / 0.6f));
+
+    if (game.phase == PH_MATCH_END) {
+        DrawRectangle(0, 0, sw, sh, {12, 14, 18, 200});
+        bool won = game.matchWinner == ally;
+        TextC(won ? "VICTORY" : "DEFEAT", cx, cy - 170, 64, won ? ac : ec);
+        TextC(TextFormat("%d  -  %d", myScore, theirScore), cx, cy - 92, 36, WHITE);
+        TextC(TextFormat("KILLS %d   DEATHS %d", me.kills, me.deaths), cx, cy - 44, 20, LIGHTGRAY);
+        TextC(TextFormat("+%d COINS", game.coinsEarned), cx, cy - 6, 30, {250, 200, 70, 255});
+        {
+            float rec;
+            const char* note = CoachResult(rec)
+                ? "SENSITIVITY COACH: RECOMMENDATION READY - SEE SETTINGS"
+                : game.coachFlicks >= COACH_MIN_FLICKS
+                      ? TextFormat("SENSITIVITY COACH: %d FLICKS MEASURED (MATCH %d OF %d)", game.coachFlicks, std::min(profile.coachMatches, COACH_MATCHES), COACH_MATCHES)
+                      : "SENSITIVITY COACH: NOT ENOUGH FLICKS THIS MATCH";
+            TextC(note, cx, cy + 30, 12, {170, 200, 255, 255});
+            if (profile.difficulty == 3 && !NetIsClient())
+                TextC(TextFormat("ADAPTIVE BOTS: SKILL NOW %d%% (%+d%%)", (int)roundf(profile.botSkill * 100), (int)roundf(game.skillDelta * 100)),
+                      cx, cy + 46, 12, {255, 200, 120, 255});
+        }
+        if (NetIsHost()) {
+            if (Button({cx - 130, cy + 70, 260, 50}, "Back to Room", true, {40, 110, 100, 255}) || IsKeyPressed(KEY_ENTER)) NetHostBackToRoom();
+        } else if (NetIsClient()) {
+            TextC("WAITING FOR THE HOST...", cx, cy + 132, 14, LIGHTGRAY);
+            if (Button({cx - 130, cy + 70, 260, 50}, "Leave Room", true, {120, 40, 40, 255})) { NetLeave(); GoToLobby(); }
+        } else if (Button({cx - 130, cy + 70, 260, 50}, "Back to Lobby", true, {40, 110, 100, 255}) || IsKeyPressed(KEY_ENTER)) {
+            GoToLobby();
+        }
+    }
+    if (game.menu == MENU_PAUSE) {
+        DrawRectangle(0, 0, sw, sh, {0, 0, 0, 170});
+        TextC("PAUSED", cx, cy - 120, 50, WHITE);
+        if (Button({cx - 130, cy - 40, 260, 50}, "Resume")) { game.menu = MENU_NONE; DisableCursor(); }
+        if (Button({cx - 130, cy + 24, 260, 50}, NetIsHost() ? "End Match & Close Server" : NetIsClient() ? "Leave Match" : "Forfeit to Lobby",
+                   true, {120, 40, 40, 255})) {
+            profile.losses++; SaveProfile(); NetLeave(); GoToLobby();
+        }
+    }
+}

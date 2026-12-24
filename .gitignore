@@ -1,0 +1,9 @@
+# Visual Studio and CMake build output
+.vs/
+out/
+build/
+CMakeSettings.json
+*.user
+
+# Save file the game writes next to the exe
+sniperduels_save.txt
