@@ -29,7 +29,7 @@ void UpdateBot(int id, float dt, bool frozen) {
     int vis = -1, any = -1; float bestVis = 1e9f, bestAny = 1e9f;
     for (size_t i = 0; i < game.f.size(); i++) {
         const Fighter& o = game.f[i];
-        if ((int)i == id || !o.alive || o.team == b.team) continue;
+        if ((int)i == id || !o.alive || o.team == b.team) { continue; }
         const float d = Vector3Distance(b.pos, o.pos);
         if (d < bestAny) { bestAny = d; any = (int)i; }
         if (d < bestVis && CanSee(b, o)) { bestVis = d; vis = (int)i; }
@@ -99,7 +99,8 @@ void UpdateBot(int id, float dt, bool frozen) {
         } else {
             b.wantScope = false;
             SwapWeapon(b, dist < 12 && !(playerKnifes) ? W_KNIFE : W_SNIPER);
-            Vector3 to = Vector3Subtract(t.pos, b.pos); to.y = 0;
+            Vector3 to = Vector3Subtract(t.pos, b.pos);
+            to.y = 0;
             const float moveYaw = atan2f(to.x, to.z) + b.moveYawOffset;
             wish = FlatForward(moveYaw);
             // Cheap obstacle avoidance: if there's a wall right in front of us, sidestep for a moment.

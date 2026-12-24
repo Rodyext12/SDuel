@@ -24,42 +24,69 @@ struct NetTrail {
 };
 
 struct Fighter {
-    std::string name;
-    Vector3 pos{}, vel{};
-    float yaw = 0, pitch = 0;
-    int team = 0;
-    float hp = 100;
-    bool alive = true, isPlayer = false, grounded = false;
-    int weapon = W_SNIPER;
-    float fireCd = 0, knifeCd = 0, reloadT = 0, scopeT = 0, swapT = 0;
-    int ammo = MAG_SIZE;
-    bool wantScope = false;
-    float swingT = 0, recoilT = 0;
-    int swingSide = 1;
-    bool heavySwing = false;
-    int kills = 0, deaths = 0;
+    std::string   name;
+    Vector3       pos{};
+    Vector3       vel{};
+    //            |
+    float         yaw   = 0;
+    float         pitch = 0;
+    //            |
+    int           team  = 0;
+    //            |
+    float         hp       = 100;
+    bool          alive    = true;
+    bool          isPlayer = false;
+    bool          grounded = false;
+    //            |
+    int           weapon     = W_SNIPER;
+    float         fireCd     = 0;
+    float         knifeCd    = 0;
+    float         reloadT    = 0;
+    float         scopeT     = 0;
+    float         swapT      = 0;
+    int           ammo       = MAG_SIZE;
+    bool          wantScope  = false;
+    float         swingT     = 0;
+    float         recoilT    = 0;
+    int           swingSide  = 1;
+    bool          heavySwing = false;
+    int           kills      = 0;
+    int           deaths     = 0;
     // Movement and animation
-    float eyeH = EYE_STAND, landDip = 0, walkPhase = 0;
-    bool sliding = false, crouchHeld = false;
-    float slideT = 0, slideCd = 0, slideSpeed = 0;
-    Vector3 slideDir{};
-    float deathT = 0, fallYaw = 0;
+    float         eyeH        = EYE_STAND;
+    float         landDip     = 0;
+    float         walkPhase   = 0;
+    bool          sliding     = false;
+    bool          crouchHeld  = false;
+    float         slideT      = 0;
+    float         slideCd     = 0;
+    float         slideSpeed  = 0;
+    Vector3       slideDir{};
+    float         deathT      = 0;
+    float         fallYaw     = 0;
     // Only bots use these
-    int target = -1;
-    float reactT = 0, strafeDir = 1, strafeT = 0, jumpT = 0, stuckT = 0, aimNoise = 0, crouchHoldT = 0;
-    Vector3 lastPos{};
-    float moveYawOffset = 0, avoidT = 0;
+    int           target        = -1;
+    float         reactT        =  0;
+    float         strafeDir     =  1;
+    float         strafeT       =  0;
+    float         jumpT         =  0;
+    float         stuckT        =  0;
+    float         aimNoise      =  0;
+    float         crouchHoldT   = 0;
+    Vector3       lastPos{};
+    float         moveYawOffset = 0;
+    float         avoidT = 0;
     // Only used in online matches
-    int remote = -1;          // host: connection id of the player controlling this fighter (-1 = you or a bot)
-    NetTrail trail;           // recent positions from the network, for smooth movement (see net/Interp)
+    int      remote = -1;  // host: connection id of the player controlling this fighter (-1 = you or a bot)
+    NetTrail trail;        // recent positions from the network, for smooth movement (see net/Interp)
 };
 
-Vector3 Forward(float yaw, float pitch);
-Vector3 FlatForward(float yaw);
-Vector3 FlatRight(float yaw);
-Vector3 EyePos(const Fighter& f);
-float   PoseLean(const Fighter& p);
-Vector3 HeadPos(const Fighter& p);
-void    MoveFighter(Fighter& f, Vector3 wish, bool jump, bool crouch, float dt);
+Vector3  Forward(float yaw, float pitch);
+Vector3  FlatForward(float yaw);
+Vector3  FlatRight(float yaw);
+Vector3  EyePos(const Fighter&  character);
+float    PoseLean(const Fighter& character);
+Vector3  HeadPos(const Fighter& character);
+void     MoveFighter(Fighter& f, Vector3 wish, bool jump, bool crouch, float dt);
 
 #endif

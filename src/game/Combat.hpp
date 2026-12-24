@@ -9,7 +9,7 @@ bool CanSee(const Fighter& a, const Fighter& b);
 void Damage(int victim, int attacker, float dmg, bool head, const char* how);
 void FireSniper(int id);
 void KnifeAttack(int id, bool heavy);
-void SwapWeapon(Fighter& p, int w);
-void UpdateWeaponTimers(Fighter& p, float dt);
+void SwapWeapon(Fighter& character, int w);
+void UpdateWeaponTimers(Fighter& character, float dt);
 
 #endif

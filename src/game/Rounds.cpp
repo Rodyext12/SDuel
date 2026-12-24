@@ -23,36 +23,49 @@ std::string ReasonText(int winner, int code) {
 
 static void CheckRoundEnd() {
     std::vector<int> alive(game.numTeams, 0);
-    for (auto& p : game.f) if (p.alive) alive[p.team]++;
-    int teamsAlive = 0, last = -1;
-    for (int t = 0; t < game.numTeams; t++) if (alive[t] > 0) { teamsAlive++; last = t; }
+    for (auto& p : game.f) if (p.alive) { alive[p.team]++; }
+    int teamsAlive =  0;
+    int last       = -1;
+    for (int t = 0; t < game.numTeams; t++) {
+        if (alive[t] > 0) { teamsAlive++; last = t; }
+    }
     int winner = -2;
-    if (teamsAlive <= 1) winner = last;  // -1 = everyone died
+    if (teamsAlive <= 1) { winner = last; }  // -1 = everyone died
     else if (game.roundClock <= 0) {
         // Out of time: whoever has more people alive takes the round. A tie gives nobody the point.
-        int best = -1, bestN = 0; bool tie = false;
+        int  best  = -1;
+        int  bestN =  0;
+        bool tie   = false;
         for (int t = 0; t < game.numTeams; t++) {
-            if (alive[t] > bestN) { bestN = alive[t]; best = t; tie = false; }
-            else if (alive[t] == bestN) tie = true;
+            if (alive[t] > bestN) {
+                bestN = alive[t];
+                best  = t;
+                tie   = false;
+            }
+            else if (alive[t] == bestN) {
+                tie = true;
+            }
         }
         winner = tie ? -1 : best;
     }
-    if (winner == -2) return;
+    if (winner == -2) { return; }
     game.roundWinner = winner;
-    game.reasonCode = winner < 0 ? (teamsAlive == 0 ? 2 : 1) : (teamsAlive > 1 ? 1 : 0);
+    game.reasonCode  = winner < 0 ? (teamsAlive == 0 ? 2 : 1) : (teamsAlive > 1 ? 1 : 0);
     game.roundReason = ReasonText(winner, game.reasonCode);
     if (profile.difficulty == 3 && !NetIsHost()) {
         // Adaptive: bots get sharper when you win rounds and get kills, and ease off when you struggle.
-        const bool won = winner >= 0 && winner == game.f[0].team;
-        const float perf = (float)game.roundKills - (game.f[0].alive ? 0.f : 1.f);
-        const float delta = 0.035f * perf + (winner < 0 ? 0.f : (won ? 0.03f : -0.03f));
+        const bool  won    = winner >= 0 && winner == game.f[0].team;
+        const float perf   = (float)game.roundKills - (game.f[0].alive ? 0.f : 1.f);
+        const float delta  = 0.035f * perf + (winner < 0 ? 0.f : (won ? 0.03f : -0.03f));
         const float before = profile.botSkill;
         profile.botSkill = Clamp(profile.botSkill + delta, 0.05f, 0.95f);
         game.skillDelta += profile.botSkill - before;
     }
     if (winner >= 0) {
         game.score[winner]++;
-        if (winner == game.f[0].team) game.coinsEarned += 5;
+        if (winner == game.f[0].team) {
+            game.coinsEarned += 5;
+        }
     }
     if (winner >= 0 && game.score[winner] >= TEAM_TARGET_SCORE) {
         game.matchWinner = winner;
@@ -60,8 +73,11 @@ static void CheckRoundEnd() {
         const bool won = winner == game.f[0].team;
         game.coinsEarned += won ? 100 : 30;
         profile.coins += game.coinsEarned;
-        if (won) profile.wins++; else profile.losses++;
-        if (game.coachFlicks >= COACH_MIN_FLICKS) profile.coachMatches++;
+        if (won) { profile.wins++; }
+        else { profile.losses++; }
+        if (game.coachFlicks >= COACH_MIN_FLICKS) { 
+            profile.coachMatches++;
+        }
         SaveProfile();
         EnableCursor();
     } else {
@@ -76,7 +92,8 @@ void UpdateMatch(float dt) {
     if (IsKeyPressed(KEY_ESCAPE) || padB || (IsGamepadAvailable(0) && IsGamepadButtonPressed(0, GAMEPAD_BUTTON_MIDDLE_RIGHT))) {
         if (game.phase != PH_MATCH_END) {
             game.menu = paused ? MENU_NONE : MENU_PAUSE;
-            if (game.menu == MENU_PAUSE) EnableCursor(); else DisableCursor();
+            if (game.menu == MENU_PAUSE) { EnableCursor(); }
+            else { DisableCursor(); }
             return;
         }
     }
@@ -148,7 +165,7 @@ void UpdateMatch(float dt) {
             }
         }
 
-    if (game.phase == PH_LIVE) CheckRoundEnd();
+    if (game.phase == PH_LIVE) { CheckRoundEnd(); }
     else if (game.phase == PH_ROUND_END) {
         game.phaseT -= dt;
         if (game.phaseT <= 0) { game.round++; SpawnRound(); }

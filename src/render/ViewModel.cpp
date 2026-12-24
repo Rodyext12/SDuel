@@ -15,22 +15,27 @@ extern "C" void glClear(unsigned int mask);
 ViewAnim view;
 
 void UpdateViewAnim(const Fighter& p, float dt) {
-    const Vector2 md = GetMouseDelta();
-    const Vector2 target{Clamp(-md.x * 0.00035f, -0.04f, 0.04f), Clamp(md.y * 0.00035f, -0.04f, 0.04f)};
+    const Vector2 mouseDelta = GetMouseDelta();
+    const Vector2 target{Clamp(-mouseDelta.x * 0.00035f, -0.04f, 0.04f), Clamp(mouseDelta.y * 0.00035f, -0.04f, 0.04f)};
     const Vector2 prevSway = view.sway;
     view.sway = Vector2Lerp(view.sway, target, Clamp(dt * 10.f, 0, 1));
     const float horiz = sqrtf(p.vel.x * p.vel.x + p.vel.z * p.vel.z);
-    if (p.grounded && !p.sliding) view.bobPhase += horiz * dt * 1.35f;
+    if (p.grounded && !p.sliding) {
+        view.bobPhase += horiz * dt * 1.35f;
+    }
     const float strafe = Vector3DotProduct(p.vel, FlatRight(p.yaw)) / MOVE_SPEED;
+    //
     view.roll = Lerp(view.roll, p.sliding ? 16.f : -strafe * 3.5f, Clamp(dt * 8.f, 0, 1));
     view.camRoll = Lerp(view.camRoll, p.sliding ? -0.07f : -strafe * 0.012f, Clamp(dt * 7.f, 0, 1));
+    //
     const float lift = p.grounded ? 0.f : Clamp(-p.vel.y * 0.004f, -0.03f, 0.03f);
-    view.airLift = Lerp(view.airLift, lift, Clamp(dt * 10.f, 0, 1));
-    view.muzzleT = std::max(0.f, view.muzzleT - dt);
+    //
+    view.airLift  = Lerp(view.airLift, lift, Clamp(dt * 10.f, 0, 1));
+    view.muzzleT  = std::max(0.f, view.muzzleT - dt);
     view.inspectT = std::max(0.f, view.inspectT - dt);
-    view.punch = Lerp(view.punch, 0.f, Clamp(dt * 9.f, 0, 1));
+    view.punch    = Lerp(view.punch, 0.f, Clamp(dt * 9.f, 0, 1));
     const float scope = p.weapon == W_SNIPER ? Smooth(p.scopeT) : 0.f;
-    const float want = Lerp(78.f + (p.sliding ? 8.f : 0.f), 64.f, scope);
+    const float want  = Lerp(78.f + (p.sliding ? 8.f : 0.f), 64.f, scope);
     view.fov = scope > 0.001f ? want : Lerp(view.fov, want, Clamp(dt * 8.f, 0, 1));
     // Charm: a damped pendulum pushed around by the gun's movement.
     if (dt > 0) {
@@ -51,7 +56,7 @@ void UpdateViewAnim(const Fighter& p, float dt) {
 static void DrawBeam(Vector3 a, Vector3 b, float w, float h, Color c) {
     const Vector3 d = Vector3Subtract(b, a);
     const float len = Vector3Length(d);
-    if (len < 1e-4f) return;
+    if (len < 1e-4f) { return; }
     const float yaw = atan2f(d.x, d.z) * RAD2DEG, pitch = asinf(Clamp(d.y / len, -1, 1)) * RAD2DEG;
     rlPushMatrix();
     rlTranslatef(a.x, a.y, a.z);
@@ -61,7 +66,9 @@ static void DrawBeam(Vector3 a, Vector3 b, float w, float h, Color c) {
     rlPopMatrix();
 }
 
-static void DrawArmVM(Vector3 shoulder, Vector3 hand) { DrawBeam(shoulder, hand, 0.11f, 0.11f, {224, 224, 230, 255}); }
+inline static void DrawArmVM(Vector3 shoulder, Vector3 hand) {
+    DrawBeam(shoulder, hand, 0.11f, 0.11f, {224, 224, 230, 255});
+}
 
 static void DrawFlatDisc(Vector3 c, float r, Color col) {
     rlPushMatrix();
@@ -74,7 +81,9 @@ static void DrawFlatDisc(Vector3 c, float r, Color col) {
 // Little dog-tag charm hanging from the rifle.
 static void DrawCharm(Vector3 a) {
     const Vector3 d = Vector3Normalize({sinf(view.charmAng.x), -1.f, sinf(view.charmAng.y)});
-    for (int i = 1; i <= 4; i++) DrawSphere(Vector3Add(a, Vector3Scale(d, 0.016f * i)), 0.005f, {200, 200, 208, 255});
+    for (int i = 1; i <= 4; i++) {
+        DrawSphere(Vector3Add(a, Vector3Scale(d, 0.016f * i)), 0.005f, {200, 200, 208, 255});
+    }
     const Vector3 h = Vector3Add(a, Vector3Scale(d, 0.1f));
     const Skin* sk = EquippedSkin(W_SNIPER);
     const Color stripe = sk ? RARITY_COLOR[CATALOG[sk->cat].rarity] : Color{120, 200, 200, 255};
@@ -101,24 +110,25 @@ static void DrawKnifeModel(const Skin* skin) {
         DrawCubeS({0, bottom + 0.004f, z}, 0.0075f, 0.008f, L / N + 0.002f, {214, 218, 226, 255});
     }
     DrawCylinderEx({0, 0, -0.085f}, {0, 0, -0.072f}, 0.05f, 0.05f, 12, {64, 66, 72, 255});           // round guard
-    for (int k = 0; k < 8; k++)                                                                          // cord wrap
+    for (int k = 0; k < 8; k++) { // cord wrap
         DrawCubeS({0, 0, -0.055f + k * 0.019f}, 0.036f, 0.046f, 0.018f, k % 2 ? Color{40, 40, 44, 255} : Color{204, 120, 52, 255});
+    }                                                                          
     DrawCylinderEx({0, 0, 0.1f}, {0, 0, 0.12f}, 0.026f, 0.02f, 10, {64, 66, 72, 255});               // pommel
 }
 
 // First-person weapon with arms, drawn with its own camera after clearing depth.
-void DrawViewModel(const Fighter& p) {
+void DrawViewModel(const Fighter& character) {
     rlDrawRenderBatchActive();
     glClear(0x00000100);  // GL_DEPTH_BUFFER_BIT
     const Camera3D vc{{0, 0, 0}, {0, 0, -1}, {0, 1, 0}, 55, CAMERA_PERSPECTIVE};
     BeginMode3D(vc);
-    const Skin* skin = EquippedSkin(p.weapon);
-    const float horiz = sqrtf(p.vel.x * p.vel.x + p.vel.z * p.vel.z);
-    const float walk = (p.grounded && !p.sliding) ? Clamp(horiz / MOVE_SPEED, 0, 1) : 0.f;
+    const Skin* skin = EquippedSkin(character.weapon);
+    const float horiz = sqrtf(character.vel.x * character.vel.x + character.vel.z * character.vel.z);
+    const float walk = (character.grounded && !character.sliding) ? Clamp(horiz / MOVE_SPEED, 0, 1) : 0.f;
     const float bobX = sinf(view.bobPhase) * 0.014f * walk;
     const float bobY = -fabsf(cosf(view.bobPhase)) * 0.016f * walk;
-    const float equip = 1.f - Smooth(p.swapT / 0.35f);
-    const float ads = p.weapon == W_SNIPER ? Smooth(p.scopeT) : 0.f;
+    const float equip = 1.f - Smooth(character.swapT / 0.35f);
+    const float ads = character.weapon == W_SNIPER ? Smooth(character.scopeT) : 0.f;
     const float it = view.inspectT > 0 ? 1.f - view.inspectT / 2.2f : 0.f;
     const float ins = view.inspectT > 0 ? Smooth(it / 0.15f) * (1.f - Smooth((it - 0.85f) / 0.15f)) : 0.f;
     const float idle = sinf((float)GetTime() * 1.6f) * 0.004f;
@@ -126,8 +136,8 @@ void DrawViewModel(const Fighter& p) {
     Vector3 pos = Vector3Lerp({0.27f, -0.27f, -0.02f}, {0.f, -0.085f, 0.1f}, ads);
     const float loose = 1.f - ads * 0.85f;
     pos.x += (bobX + view.sway.x) * loose;
-    pos.y += (bobY + view.sway.y + idle - p.landDip * 0.5f + view.airLift) * loose - (1.f - equip) * 0.35f;
-    if (p.sliding) { pos.x -= 0.04f; pos.y -= 0.03f; }
+    pos.y += (bobY + view.sway.y + idle - character.landDip * 0.5f + view.airLift) * loose - (1.f - equip) * 0.35f;
+    if (character.sliding) { pos.x -= 0.04f; pos.y -= 0.03f; }
 
     rlPushMatrix();
     rlTranslatef(pos.x, pos.y, pos.z);
@@ -138,16 +148,18 @@ void DrawViewModel(const Fighter& p) {
     const float sc = Lerp(0.95f, 0.85f, ads);
     rlScalef(sc, sc, sc);
 
-    if (p.weapon == W_SNIPER) {
+    if (character.weapon == W_SNIPER) {
         rlRotatef(7.f * (1.f - ads), 0, 1, 0);  // angle the muzzle toward the middle of the screen
-        const float rk = p.recoilT * p.recoilT;
+        const float rk = character.recoilT * character.recoilT;
         rlTranslatef(0, rk * 0.03f, rk * 0.16f);
         rlRotatef(rk * 12.f, 1, 0, 0);
-        const float rp = p.reloadT > 0 ? 1.f - p.reloadT / RELOAD_TIME : 0.f;
-        const float rTilt = p.reloadT > 0 ? Smooth(rp / 0.12f) * (1.f - Smooth((rp - 0.88f) / 0.12f)) : 0.f;
+        const float rp = character.reloadT > 0 ? 1.f - character.reloadT / RELOAD_TIME : 0.f;
+        const float rTilt = character.reloadT > 0 ? Smooth(rp / 0.12f) * (1.f - Smooth((rp - 0.88f) / 0.12f)) : 0.f;
         float boltP = 0;
-        if (p.reloadT > 0) boltP = Clamp((rp - 0.74f) / 0.16f, 0, 1);
-        else if (p.fireCd > 0 && p.ammo > 0) boltP = Clamp((BOLT_TIME - p.fireCd - 0.18f) / 0.6f, 0, 1);
+        if (character.reloadT > 0) {boltP = Clamp((rp - 0.74f) / 0.16f, 0, 1); }
+        else if (character.fireCd > 0 && character.ammo > 0) {
+            boltP = Clamp((BOLT_TIME - character.fireCd - 0.18f) / 0.6f, 0, 1);
+        }
         const float boltArc = sinf(boltP * PI);
         rlRotatef(boltArc * 9.f + rTilt * 28.f + ins * 30.f, 0, 0, 1);
         rlRotatef(rTilt * 12.f, 1, 0, 0);
@@ -156,16 +168,18 @@ void DrawViewModel(const Fighter& p) {
         rlRotatef(ins * 12.f, 1, 0, 0);
         rlTranslatef(0, 0, 0.8f);
 
-        Color dark{24, 25, 28, 255}, metal{42, 44, 48, 255}, silver{172, 178, 186, 255};
+        const Color dark{24, 25, 28, 255}, metal{42, 44, 48, 255}, silver{172, 178, 186, 255};
         const Color tube = skin ? Shade(SkinColorAt(skin, 0, 0.35f, 0.85f), 0.95f) : Color{34, 35, 39, 255};
         float magOff = 0;
-        if (p.reloadT > 0) magOff = rp < 0.45f ? Smooth((rp - 0.12f) / 0.2f) * 0.6f : (1.f - Smooth((rp - 0.45f) / 0.22f)) * 0.5f;
+        if (character.reloadT > 0) {
+            magOff = rp < 0.45f ? Smooth((rp - 0.12f) / 0.2f) * 0.6f : (1.f - Smooth((rp - 0.45f) / 0.22f)) * 0.5f;
+        }
         const Vector3 magPos{0, -0.085f - magOff, -0.86f};
 
         DrawCylinderEx({0, 0, -1.12f}, {0, 0, -1.62f}, 0.017f, 0.014f, 10, dark);          // barrel
         DrawCylinderEx({0, 0, -1.6f}, {0, 0, -1.69f}, 0.025f, 0.025f, 10, dark);           // muzzle brake
         const int N = 12;
-        for (int i = 0; i < N; i++) {                                                         // body, painted by skin
+        for (int i = 0; i < N; i++) {                                                      // body, painted by skin
             const float u = i / float(N - 1);
             const float z = -1.12f + i * 0.06f;
             DrawCubeS({0, 0, z}, 0.085f, 0.1f, 0.061f, SkinColorAt(skin, 0, u, 0.5f));
@@ -173,12 +187,12 @@ void DrawViewModel(const Fighter& p) {
         }
         DrawCubeS({0, -0.025f, -0.36f}, 0.08f, 0.15f, 0.16f, SkinColorAt(skin, 0, 1.f, 0.8f));   // stock
         DrawCubeS({0, -0.11f, -0.31f}, 0.075f, 0.05f, 0.06f, SkinColorAt(skin, 0, 0.9f, 0.9f));
-        DrawCubeS({0, -0.09f, -0.5f}, 0.05f, 0.09f, 0.05f, metal);                             // grip
-        DrawCubeS({0, -0.075f, -0.6f}, 0.02f, 0.04f, 0.07f, dark);                             // trigger guard
+        DrawCubeS({0, -0.09f, -0.5f}, 0.05f, 0.09f, 0.05f, metal);                               // grip
+        DrawCubeS({0, -0.075f, -0.6f}, 0.02f, 0.04f, 0.07f, dark);                               // trigger guard
         DrawCubeS(magPos, 0.055f, 0.1f, 0.085f, Shade(SkinColorAt(skin, 0, 0.5f, 0.2f), 0.8f));
-        DrawCubeS({0, 0.065f, -0.95f}, 0.03f, 0.04f, 0.03f, dark);                             // scope mounts
+        DrawCubeS({0, 0.065f, -0.95f}, 0.03f, 0.04f, 0.03f, dark);                               // scope mounts
         DrawCubeS({0, 0.065f, -0.76f}, 0.03f, 0.04f, 0.03f, dark);
-        const float sy = 0.1f;                                                                  // scope
+        const float sy = 0.1f;                                                                   // scope
         DrawCylinderEx({0, sy, -1.08f}, {0, sy, -0.68f}, 0.034f, 0.034f, 16, tube);
         DrawCylinderEx({0, sy, -1.08f}, {0, sy, -1.18f}, 0.034f, 0.052f, 16, tube);
         DrawCylinderEx({0, sy, -1.18f}, {0, sy, -1.2f}, 0.054f, 0.054f, 16, silver);
@@ -189,14 +203,14 @@ void DrawViewModel(const Fighter& p) {
         DrawSphere({-0.014f, sy + 0.016f, -0.583f}, 0.007f, {150, 170, 210, 255});              // lens glint
         DrawCylinderEx({0, sy + 0.03f, -0.88f}, {0, sy + 0.058f, -0.88f}, 0.018f, 0.018f, 10, silver);  // turrets
         DrawCylinderEx({0.03f, sy, -0.88f}, {0.058f, sy, -0.88f}, 0.018f, 0.018f, 10, silver);
-        const Vector3 boltPos{0.05f, 0.025f + boltArc * 0.025f, -0.78f + boltArc * 0.11f};             // bolt
+        const Vector3 boltPos{0.05f, 0.025f + boltArc * 0.025f, -0.78f + boltArc * 0.11f};              // bolt
         DrawCubeS(boltPos, 0.06f, 0.014f, 0.014f, {80, 80, 86, 255});
         DrawSphere({boltPos.x + 0.035f, boltPos.y, boltPos.z}, 0.018f, {55, 55, 60, 255});
         DrawCubeS({-0.05f, 0.02f, -0.97f}, 0.016f, 0.016f, 0.03f, {60, 60, 66, 255});  // sling loop
         DrawCharm({-0.07f, 0.02f, -0.97f});
         const float boltHand = Smooth(boltP / 0.15f) * (1.f - Smooth((boltP - 0.85f) / 0.15f));
         const Vector3 rHand = Vector3Lerp({0.02f, -0.08f, -0.5f}, {boltPos.x + 0.05f, boltPos.y, boltPos.z}, boltHand);
-        const float magHand = p.reloadT > 0 ? Smooth((rp - 0.08f) / 0.08f) * (1.f - Smooth((rp - 0.66f) / 0.08f)) : 0.f;
+        const float magHand = character.reloadT > 0 ? Smooth((rp - 0.08f) / 0.08f) * (1.f - Smooth((rp - 0.66f) / 0.08f)) : 0.f;
         const Vector3 lHand = Vector3Lerp({0, -0.075f, -1.02f}, {magPos.x, magPos.y - 0.06f, magPos.z}, magHand);
         DrawArmVM({0.3f, -0.58f, 0.25f}, rHand);
         DrawArmVM({-0.4f, -0.62f, -0.3f}, lHand);
@@ -207,7 +221,7 @@ void DrawViewModel(const Fighter& p) {
             DrawCubeS({0, 0, -1.76f}, 0.018f, 0.13f * a, 0.018f, Fade({255, 190, 60, 255}, a));
         }
     } else {
-        const float pr = p.swingT > 0 ? 1.f - p.swingT : 0.f;
+        const float pr = character.swingT > 0 ? 1.f - character.swingT : 0.f;
         // Knife pose: idle (blade up at the right) blended toward the inspect pose
         // (blade held sideways in front of you so you can see the skin).
         Vector3 kp = Vector3Lerp({0.1f, -0.12f, -0.44f}, {-0.16f, 0.15f, -0.52f}, ins);  // both relative to the hip position
@@ -220,12 +234,12 @@ void DrawViewModel(const Fighter& p) {
             rx += sinf(it * PI * 3.f) * 4.f * ins;
         }
         rlTranslatef(kp.x, kp.y, kp.z);
-        if (p.swingT > 0 && !p.heavySwing) {  // light slash: sweep across the screen
-            const float e = Smooth(pr), w = sinf(pr * PI), side = (float)p.swingSide;
+        if (character.swingT > 0 && !character.heavySwing) {  // light slash: sweep across the screen
+            const float e = Smooth(pr), w = sinf(pr * PI), side = (float)character.swingSide;
             rlTranslatef(side * Lerp(0.1f, -0.3f, e) * w, 0.04f * w, -0.12f * w);
             rlRotatef(side * Lerp(55.f, -70.f, e) * w, 0, 1, 0);
             rlRotatef(side * Lerp(-35.f, 60.f, e) * w, 0, 0, 1);
-        } else if (p.swingT > 0) {  // heavy: wind up, then thrust
+        } else if (character.swingT > 0) {  // heavy: wind up, then thrust
             const float wind = Smooth(pr / 0.35f), thr = Smooth((pr - 0.35f) / 0.15f), ret = Smooth((pr - 0.6f) / 0.4f);
             rlTranslatef(-0.12f * thr * (1 - ret), 0.05f * wind * (1 - ret), (0.12f * wind - 0.4f * thr) * (1 - ret));
             rlRotatef((25.f * wind - 55.f * thr) * (1 - ret), 1, 0, 0);

@@ -32,41 +32,42 @@ static void DrawArm(Vector3 shoulder, float yawIn, float len, Color sleeve, Colo
 }
 
 // Blocky avatar with walk cycle, aiming arms, crouch/slide/jump poses and a death fall.
-void DrawFighter(const Fighter& p) {
-    Color tc = TeamColor(p.team);
+void DrawFighter(const Fighter& character) {
+    Color tc = TeamColor(character.team);
     Color skin{235, 200, 170, 255}, pants{45, 50, 62, 255}, shoe{25, 25, 28, 255};
-    if (!p.alive) { tc = Shade(tc, 0.7f); skin = Shade(skin, 0.8f); }
-    const float horiz = sqrtf(p.vel.x * p.vel.x + p.vel.z * p.vel.z);
-    const float lean = PoseLean(p);
+    if (!character.alive) { tc = Shade(tc, 0.7f); skin = Shade(skin, 0.8f); }
+    const float horiz = sqrtf(character.vel.x * character.vel.x + character.vel.z * character.vel.z);
+    const float lean = PoseLean(character);
     float hipL, hipR, kneeL, kneeR;
-    if (p.alive && p.sliding) {
+    if (character.alive && character.sliding) {
         hipL = -82; kneeL = 4; hipR = -74; kneeR = 18;
-    } else if (p.alive && !p.grounded) {
+    } else if (character.alive && !character.grounded) {
         hipL = -32; kneeL = 60; hipR = -6; kneeR = 28;
     } else {
-        const float walk = p.alive ? Clamp(horiz / MOVE_SPEED, 0, 1) : 0.f;
-        const float sw = sinf(p.walkPhase) * 38.f * walk;
+        const float walk = character.alive ? Clamp(horiz / MOVE_SPEED, 0, 1) : 0.f;
+        const float sw = sinf(character.walkPhase) * 38.f * walk;
         hipL = -sw; hipR = sw;
-        kneeL = 6 + 45 * walk * std::max(0.f, -sinf(p.walkPhase + 0.5f));
-        kneeR = 6 + 45 * walk * std::max(0.f, sinf(p.walkPhase + 0.5f));
-        const float crouch = Clamp((EYE_STAND - p.eyeH) / (EYE_STAND - EYE_CROUCH), 0, 1);
+        kneeL = 6 + 45 * walk * std::max(0.f, -sinf(character.walkPhase + 0.5f));
+        kneeR = 6 + 45 * walk * std::max(0.f, sinf(character.walkPhase + 0.5f));
+        const float crouch = Clamp((EYE_STAND - character.eyeH) / (EYE_STAND - EYE_CROUCH), 0, 1);
         hipL = Lerp(hipL, -65, crouch); hipR = Lerp(hipR, -55, crouch);
         kneeL = Lerp(kneeL, 105, crouch); kneeR = Lerp(kneeR, 95, crouch);
     }
-    const float pelvisY = p.eyeH - 0.8f * cosf(lean * DEG2RAD);
-    if (p.alive) DrawCylinder({p.pos.x, p.pos.y + 0.012f, p.pos.z}, 0.42f, 0.42f, 0.004f, 16, Fade(BLACK, 0.28f));
-
+    const float pelvisY = character.eyeH - 0.8f * cosf(lean * DEG2RAD);
+    if (character.alive) {
+        DrawCylinder({character.pos.x, character.pos.y + 0.012f, character.pos.z}, 0.42f, 0.42f, 0.004f, 16, Fade(BLACK, 0.28f));
+    }
     rlPushMatrix();
-    rlTranslatef(p.pos.x, p.pos.y, p.pos.z);
-    if (!p.alive) {
-        const float t = p.deathT;
+    rlTranslatef(character.pos.x, character.pos.y, character.pos.z);
+    if (!character.alive) {
+        const float t = character.deathT;
         const float fall = Smooth(t / 0.45f);
         const float bounce = t > 0.45f ? sinf(Clamp((t - 0.45f) / 0.25f, 0, 1) * PI) * 6.f : 0.f;
-        rlRotatef(p.fallYaw * RAD2DEG, 0, 1, 0);
+        rlRotatef(character.fallYaw * RAD2DEG, 0, 1, 0);
         rlRotatef(fall * 86.f - bounce, 1, 0, 0);
-        rlRotatef((p.yaw - p.fallYaw) * RAD2DEG, 0, 1, 0);
+        rlRotatef((character.yaw - character.fallYaw) * RAD2DEG, 0, 1, 0);
     } else {
-        rlRotatef(p.yaw * RAD2DEG, 0, 1, 0);
+        rlRotatef(character.yaw * RAD2DEG, 0, 1, 0);
     }
     DrawLeg({0.13f, pelvisY, 0}, hipL, kneeL, pants, shoe);
     DrawLeg({-0.13f, pelvisY, 0}, hipR, kneeR, pants, shoe);
@@ -78,18 +79,20 @@ void DrawFighter(const Fighter& p) {
     DrawBlock({0, 0.04f, 0}, {0.57f, 0.08f, 0.31f}, {30, 30, 35, 255});
     DrawBlock({0, 0.78f, 0}, {0.36f, 0.36f, 0.36f}, skin);
     DrawBlock({0, 0.95f, -0.01f}, {0.41f, 0.13f, 0.42f}, Shade(tc, 0.75f));        // helmet
-    DrawCubeS({0, 0.82f, 0.186f}, 0.3f, 0.085f, 0.02f, p.alive ? Color{36, 52, 70, 255} : Color{70, 70, 75, 255});  // visor
-    if (p.alive) DrawCubeS({0.08f, 0.84f, 0.198f}, 0.07f, 0.016f, 0.006f, {150, 220, 235, 255});
+    DrawCubeS({0, 0.82f, 0.186f}, 0.3f, 0.085f, 0.02f, character.alive ? Color{36, 52, 70, 255} : Color{70, 70, 75, 255});  // visor
+    if (character.alive) {
+        DrawCubeS({0.08f, 0.84f, 0.198f}, 0.07f, 0.016f, 0.006f, {150, 220, 235, 255});
+    }
 
-    if (p.alive) {
+    if (character.alive) {
         // Arms aim where the fighter looks (+z in this frame = aim direction).
-        const float swing = (p.weapon == W_KNIFE && p.swingT > 0) ? p.swingSide * sinf((1 - p.swingT) * PI) * 70.f : 0.f;
+        const float swing = (character.weapon == W_KNIFE && character.swingT > 0) ? character.swingSide * sinf((1 - character.swingT) * PI) * 70.f : 0.f;
         rlPushMatrix();
         rlTranslatef(0, 0.52f, 0);
         rlRotatef(swing, 0, 1, 0);
-        rlRotatef(-p.pitch * RAD2DEG - lean - p.recoilT * 14.f, 1, 0, 0);
+        rlRotatef(-character.pitch * RAD2DEG - lean - character.recoilT * 14.f, 1, 0, 0);
         const Color sleeve = Shade(tc, 0.85f);
-        if (p.weapon == W_SNIPER) {
+        if (character.weapon == W_SNIPER) {
             DrawArm({-0.37f, 0, 0}, 22, 0.58f, sleeve, skin);
             DrawArm({0.37f, 0, 0}, -38, 0.78f, sleeve, skin);
             const Color g{45, 45, 50, 255};

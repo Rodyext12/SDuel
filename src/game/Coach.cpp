@@ -42,7 +42,7 @@ void CoachUpdate(const Fighter& me, float dt) {
         const float err = hypotf(WrapAngle(yawT - me.yaw), pitchT - me.pitch);
         if (err < best) { best = err; ty = yawT; tp = pitchT; found = true; }
     }
-    if (!found) return;
+    if (!found) { return; }
     const float nx = WrapAngle(ty - c.y0), ny = tp - c.p0;          // turn needed
     const float ax = WrapAngle(me.yaw - c.y0), ay = me.pitch - c.p0; // turn made
     const float need2 = nx * nx + ny * ny;
