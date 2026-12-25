@@ -8,7 +8,7 @@ execute_process(COMMAND git rev-parse --short=8 HEAD
 if(NOT git_result EQUAL 0 OR BUILD_ID STREQUAL "")
   set(BUILD_ID "unknown")
 endif()
-set(content "// Made by cmake/BuildId.cmake on every build. Don't edit.\n#define SD_BUILD_ID \"${BUILD_ID}\"\n")
+set(content "// Made by cmake/BuildId.cmake on every build. Don't edit.\n#define BB_BUILD_ID \"${BUILD_ID}\"\n")
 if(EXISTS "${OUT_FILE}")
   file(READ "${OUT_FILE}" old)
 endif()

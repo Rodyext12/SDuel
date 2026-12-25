@@ -1,4 +1,5 @@
 #include "Characters.hpp"
+#include "WeaponModels.hpp"
 #include "../core/Utils.hpp"
 #include "../game/Game.hpp"
 #include "../skins/Skins.hpp"
@@ -95,16 +96,24 @@ void DrawFighter(const Fighter& character) {
         if (character.weapon == W_SNIPER) {
             DrawArm({-0.37f, 0, 0}, 22, 0.58f, sleeve, skin);
             DrawArm({0.37f, 0, 0}, -38, 0.78f, sleeve, skin);
-            const Color g{45, 45, 50, 255};
-            DrawBlock({-0.12f, 0.02f, 0.55f}, {0.09f, 0.12f, 0.8f}, g);
-            DrawCube({-0.12f, 0.04f, 1.2f}, 0.04f, 0.04f, 0.5f, {30, 30, 33, 255});
-            DrawCylinderEx({-0.12f, 0.13f, 0.38f}, {-0.12f, 0.13f, 0.75f}, 0.045f, 0.045f, 8, {20, 20, 22, 255});
-            DrawBlock({-0.12f, -0.03f, 0.1f}, {0.08f, 0.15f, 0.2f}, g);
+            if (WeaponModelsLoaded()) {
+                DrawSniperThirdPerson();
+            } else {  // no model files: a simple rifle from boxes
+                const Color g{45, 45, 50, 255};
+                DrawBlock({-0.12f, 0.02f, 0.55f}, {0.09f, 0.12f, 0.8f}, g);
+                DrawCube({-0.12f, 0.04f, 1.2f}, 0.04f, 0.04f, 0.5f, {30, 30, 33, 255});
+                DrawCylinderEx({-0.12f, 0.13f, 0.38f}, {-0.12f, 0.13f, 0.75f}, 0.045f, 0.045f, 8, {20, 20, 22, 255});
+                DrawBlock({-0.12f, -0.03f, 0.1f}, {0.08f, 0.15f, 0.2f}, g);
+            }
         } else {
             DrawArm({-0.37f, 0, 0}, 12, 0.6f, sleeve, skin);
             DrawArm({0.37f, -0.05f, 0}, -10, 0.45f, sleeve, skin);
-            DrawBlock({-0.25f, 0.0f, 0.56f}, {0.05f, 0.07f, 0.14f}, {60, 45, 35, 255});
-            DrawCube({-0.25f, 0.0f, 0.78f}, 0.015f, 0.06f, 0.3f, {200, 205, 215, 255});
+            if (WeaponModelsLoaded()) {
+                DrawKnifeThirdPerson();
+            } else {
+                DrawBlock({-0.25f, 0.0f, 0.56f}, {0.05f, 0.07f, 0.14f}, {60, 45, 35, 255});
+                DrawCube({-0.25f, 0.0f, 0.78f}, 0.015f, 0.06f, 0.3f, {200, 205, 215, 255});
+            }
         }
         rlPopMatrix();
     } else {

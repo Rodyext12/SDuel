@@ -1,6 +1,6 @@
 // The lobby you walk around in, with its duel pads.
-#ifndef SD_LOBBY_LOBBY_HPP
-#define SD_LOBBY_LOBBY_HPP
+#ifndef BB_LOBBY_LOBBY_HPP
+#define BB_LOBBY_LOBBY_HPP
 
 #include "../core/types.hpp"
 

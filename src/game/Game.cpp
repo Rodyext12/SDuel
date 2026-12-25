@@ -3,6 +3,7 @@
 #include "../net/Host.hpp"
 #include "../render/ViewModel.hpp"
 #include "../world/World.hpp"
+#include "../world/Maps.hpp"
 
 Game game;
 
@@ -53,7 +54,8 @@ static void InitCharacter(Fighter& character) {
 }
 
 void SpawnRound() {
-    BuildArena((game.round - 1) % 2);
+    BuildArena(game.round - 1);   // each round moves on to the next map
+    const GameMap* map = CurrentMap() >= 0 ? &GetMap(CurrentMap()) : nullptr;
     std::vector<int> teamCount(game.numTeams, 0);
     std::vector<Vector3> ffaSpawns = {
         {-12, 0, -20}, {12, 0, 20},
@@ -61,6 +63,7 @@ void SpawnRound() {
         {-12, 0, 0},   {12, 0, 0},
         {0, 0, -20},   {0, 0, 20}
     };
+    if (map && !map->ffaSpawns.empty()) ffaSpawns = map->ffaSpawns;
     std::shuffle(ffaSpawns.begin(), ffaSpawns.end(), rng);
     for (size_t i = 0; i < game.f.size(); i++) {
         Fighter& character = game.f[i];
@@ -68,6 +71,10 @@ void SpawnRound() {
         if (game.ffa) {
             character.pos = ffaSpawns[i % ffaSpawns.size()];
             character.yaw = atan2f(-character.pos.x, -character.pos.z);
+        } else if (map) {   // the map's spawn points for this team, in order (the middle ones first)
+            const std::vector<MapSpawn>& sp = map->spawns[character.team % 2];
+            character.pos = sp[k % sp.size()].pos;
+            character.yaw = sp[k % sp.size()].yaw;
         } else {
             const float spread = game.perTeam == 1 ? 0 : Lerp(-12, 12, k / float(game.perTeam - 1));
             const float z = (character.team == 0 ? -1 : 1) * (game.perTeam > 4 ? 19.5f + (k % 2) * 1.5f : 20.f);

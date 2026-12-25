@@ -1,6 +1,6 @@
 // Turning keyboard, mouse and gamepad input into movement and attacks.
-#ifndef SD_GAME_PLAYERINPUT_HPP
-#define SD_GAME_PLAYERINPUT_HPP
+#ifndef BB_GAME_PLAYERINPUT_HPP
+#define BB_GAME_PLAYERINPUT_HPP
 
 #include "../core/types.hpp"
 #include "Fighter.hpp"

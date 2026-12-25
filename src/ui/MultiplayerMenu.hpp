@@ -1,6 +1,6 @@
 // The Multiplayer tab and the room screen.
-#ifndef SD_UI_MULTIPLAYERMENU_HPP
-#define SD_UI_MULTIPLAYERMENU_HPP
+#ifndef BB_UI_MULTIPLAYERMENU_HPP
+#define BB_UI_MULTIPLAYERMENU_HPP
 
 #include "../core/types.hpp"
 

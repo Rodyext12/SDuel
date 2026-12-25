@@ -1,6 +1,6 @@
 // The match state, and starting matches and rounds.
-#ifndef SD_GAME_GAME_HPP
-#define SD_GAME_GAME_HPP
+#ifndef BB_GAME_GAME_HPP
+#define BB_GAME_GAME_HPP
 
 #include "../core/types.hpp"
 #include "Fighter.hpp"
@@ -9,6 +9,10 @@
 enum Screen { SCR_LOBBY, SCR_MATCH, SCR_RANGE };
 
 enum Phase { PH_FREEZE, PH_LIVE, PH_ROUND_END, PH_MATCH_END };
+
+static const int CHARM_PICK_CLOSED = -3;   // game.charmPick when the charm picker isn't open
+static const int CASE_CHARM = 2;           // game.caseWeapon for the charm case (0 and 1 are the weapons)
+static const int INV_NONE = -100;          // game.invSel when nothing is selected (-1 is the default rifle or knife)
 
 enum Menu { MENU_NONE, MENU_HUB_CASES, MENU_HUB_INV, MENU_HUB_SETTINGS, MENU_PAUSE, MENU_HUB_MP, MENU_ROOM };
 
@@ -79,9 +83,12 @@ struct Game {
     float                    caseRollT  = -1;
     int                      caseWeapon =  0;
     Skin                     caseResult{};
+    Charm                    caseCharm{};      // when caseWeapon is CASE_CHARM
     bool                     caseHasResult = false;
     int                      invSel     = -1;
     float                    invScroll  =  0;
+    int                      invCat     =  0;     // inventory tab: 0 snipers, 1 knives, 2 charms
+    int                      charmPick  = CHARM_PICK_CLOSED;   // choosing a charm for a rifle: the skin index, -1 for the default rifle
     std::string              toast;
     float                    toastT     =  0;
 };

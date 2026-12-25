@@ -1,6 +1,6 @@
 // Shooting, knifing, damage and weapon timers.
-#ifndef SD_GAME_COMBAT_HPP
-#define SD_GAME_COMBAT_HPP
+#ifndef BB_GAME_COMBAT_HPP
+#define BB_GAME_COMBAT_HPP
 
 #include "../core/types.hpp"
 #include "Fighter.hpp"

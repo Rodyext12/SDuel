@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.18)
-project(SniperDuels CXX C)
+project(BoltAndBlade CXX C)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 if(NOT CMAKE_BUILD_TYPE)
@@ -70,7 +70,7 @@ endif()
 set(STEAM_APP_ID 480 CACHE STRING "Steam App ID")
 file(WRITE "${CMAKE_BINARY_DIR}/steam_appid.txt" "${STEAM_APP_ID}")
 
-add_executable(SniperDuels
+add_executable(BoltAndBlade
   src/main.cpp
   src/core/Utils.cpp
   src/game/Bots.cpp
@@ -90,40 +90,48 @@ add_executable(SniperDuels
   src/render/Characters.cpp
   src/render/Scene.cpp
   src/render/ViewModel.cpp
+  src/render/WeaponModels.cpp
   src/save/Profile.cpp
   src/skins/Skins.cpp
   src/ui/Hud.cpp
   src/ui/Menus.cpp
   src/ui/MultiplayerMenu.cpp
   src/ui/Widgets.cpp
-  src/world/World.cpp)
+  src/world/World.cpp
+  src/world/Maps.cpp
+  src/world/Nav.cpp)
 # The build id (Git commit) for the version check in multiplayer; see src/core/Version.hpp.
-set(SD_GEN_DIR "${CMAKE_BINARY_DIR}/generated")
-add_custom_target(sd_build_id
-  COMMAND ${CMAKE_COMMAND} -DSRC_DIR=${CMAKE_SOURCE_DIR} -DOUT_FILE=${SD_GEN_DIR}/build_id.hpp -P ${CMAKE_SOURCE_DIR}/cmake/BuildId.cmake
-  BYPRODUCTS ${SD_GEN_DIR}/build_id.hpp
+set(BB_GEN_DIR "${CMAKE_BINARY_DIR}/generated")
+add_custom_target(bb_build_id
+  COMMAND ${CMAKE_COMMAND} -DSRC_DIR=${CMAKE_SOURCE_DIR} -DOUT_FILE=${BB_GEN_DIR}/build_id.hpp -P ${CMAKE_SOURCE_DIR}/cmake/BuildId.cmake
+  BYPRODUCTS ${BB_GEN_DIR}/build_id.hpp
   COMMENT "Checking the build id")
-add_dependencies(SniperDuels sd_build_id)
-target_include_directories(SniperDuels PRIVATE "${SD_GEN_DIR}")
+add_dependencies(BoltAndBlade bb_build_id)
+target_include_directories(BoltAndBlade PRIVATE "${BB_GEN_DIR}")
 
 # The game's own files include each other by path relative to themselves (e.g. "../net/Client.hpp"),
 # so they need no include folder. Only the libraries do:
-target_include_directories(SniperDuels PRIVATE "${STEAMWORKS_DIR}/public")
-target_link_libraries(SniperDuels PRIVATE raylib "${STEAM_LIB}")
+target_include_directories(BoltAndBlade PRIVATE "${STEAMWORKS_DIR}/public")
+target_link_libraries(BoltAndBlade PRIVATE raylib "${STEAM_LIB}")
 if(WIN32)
-  target_link_libraries(SniperDuels PRIVATE opengl32 gdi32 winmm)
+  target_link_libraries(BoltAndBlade PRIVATE opengl32 gdi32 winmm)
 endif()
 if(MINGW)
   # Put MinGW's C++ runtime inside the .exe, so it runs on Windows PCs that don't have MinGW installed.
-  target_link_options(SniperDuels PRIVATE -static -static-libgcc -static-libstdc++)
+  target_link_options(BoltAndBlade PRIVATE -static -static-libgcc -static-libstdc++)
 endif()
 if(UNIX AND NOT APPLE)
-  set_target_properties(SniperDuels PROPERTIES BUILD_RPATH "$ORIGIN" INSTALL_RPATH "$ORIGIN")
+  set_target_properties(BoltAndBlade PROPERTIES BUILD_RPATH "$ORIGIN" INSTALL_RPATH "$ORIGIN")
 endif()
-# The Steam library and steam_appid.txt have to sit next to the game.
-add_custom_command(TARGET SniperDuels POST_BUILD
-  COMMAND ${CMAKE_COMMAND} -E copy_if_different "${STEAM_DLL}" "$<TARGET_FILE_DIR:SniperDuels>"
-  COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_BINARY_DIR}/steam_appid.txt" "$<TARGET_FILE_DIR:SniperDuels>")
+# The Steam library, steam_appid.txt, the weapon models (assets/models) and the skins (assets/skins), the maps
+# (assets/maps) and the charms (assets/charms) have to sit next to the game.
+add_custom_command(TARGET BoltAndBlade POST_BUILD
+  COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_SOURCE_DIR}/assets/models" "$<TARGET_FILE_DIR:BoltAndBlade>/assets/models"
+  COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_SOURCE_DIR}/assets/skins" "$<TARGET_FILE_DIR:BoltAndBlade>/assets/skins"
+  COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_SOURCE_DIR}/assets/maps" "$<TARGET_FILE_DIR:BoltAndBlade>/assets/maps"
+  COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_SOURCE_DIR}/assets/charms" "$<TARGET_FILE_DIR:BoltAndBlade>/assets/charms"
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different "${STEAM_DLL}" "$<TARGET_FILE_DIR:BoltAndBlade>"
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_BINARY_DIR}/steam_appid.txt" "$<TARGET_FILE_DIR:BoltAndBlade>")
 if(APPLE)
-  target_link_libraries(SniperDuels PRIVATE "-framework IOKit" "-framework Cocoa" "-framework OpenGL")
+  target_link_libraries(BoltAndBlade PRIVATE "-framework IOKit" "-framework Cocoa" "-framework OpenGL")
 endif()

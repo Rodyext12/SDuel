@@ -2,11 +2,14 @@
 #include "../game/Game.hpp"
 #include "Characters.hpp"
 #include "../world/World.hpp"
+#include "../world/Maps.hpp"
 
 void DrawWorld() {
     const bool lobby = game.screen == SCR_LOBBY, range = game.screen == SCR_RANGE;
-    DrawFloor(lobby ? LOBBY_R : range ? 26.f : ARENA_X, lobby ? LOBBY_R : range ? 26.f : ARENA_Z);
-    for (auto& w : walls) DrawTexBox(w.bb, w.mat);
+    if (!lobby && !range && CurrentMap() >= 0) { DrawCurrentMap(); return; }   // a Blender map
+    DrawFloor(lobby ? LOBBY_R : range ? 26.f : arenaX, lobby ? LOBBY_R : range ? 26.f : arenaZ);
+    for (auto& w : walls)
+        if (w.mat >= 0) DrawTexBox(w.bb, w.mat);
     for (auto& d : decor) DrawTexBox(d.bb, d.mat);
 }
 

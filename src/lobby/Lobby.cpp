@@ -3,24 +3,41 @@
 #include "../game/Fighter.hpp"
 #include "../game/Game.hpp"
 #include "../game/PlayerInput.hpp"
+#include "../net/Multiplayer.hpp"
 #include "../range/Range.hpp"
+#include "../render/Characters.hpp"
 #include "../render/Scene.hpp"
+#include "../render/WeaponModels.hpp"
 #include "../save/Profile.hpp"
+#include "../ui/Menus.hpp"
+#include "../save/Profile.hpp"
+#include "../skins/Skins.hpp"
 #include "../ui/MultiplayerMenu.hpp"
 #include "../ui/Widgets.hpp"
 #include "../world/World.hpp"
 
+static const float PAD_TIME = 2.f;  // standing on a pad this long starts it (offline)
+
+static bool Online() { return net.mode != 0 && net.inRoom; }
+
+// Which member of the room I am (the host is always 0).
+static int MyIndex() { return NetIsHost() ? 0 : net.myIndex; }
+
 void UpdateLobby(float dt) {
-    if (game.menu == MENU_ROOM) { return; }
     const bool pad = IsGamepadAvailable(0);
     const bool start = pad && IsGamepadButtonPressed(0, GAMEPAD_BUTTON_MIDDLE_RIGHT);
     const bool select = pad && IsGamepadButtonPressed(0, GAMEPAD_BUTTON_MIDDLE_LEFT);
+    if (game.menu == MENU_ROOM) {   // the room panel (invites, start, leave): Esc, Tab, R or B closes it
+        if (UiBack() || IsKeyPressed(KEY_TAB) || IsKeyPressed(KEY_R) || start || select) { game.menu = MENU_NONE; DisableCursor(); }
+        return;
+    }
     if (game.menu == MENU_PAUSE) {  // the lobby's pause menu: Esc, Start or B closes it
         if (UiBack() || start) { game.menu = MENU_NONE; DisableCursor(); }
         return;
     }
     if (game.menu != MENU_NONE) {   // Cases / Inventory / Multiplayer / Settings
         if (MenuMultiplayerPopupOpen()) { return; }  // Esc/B closes the popup first
+        if (MenuCharmPickerOpen()) { return; }       // and the charm picker in the inventory
         if (IsKeyPressed(KEY_TAB) || UiBack() || start || select) {
             game.menu = MENU_NONE;
             DisableCursor();
@@ -38,63 +55,266 @@ void UpdateLobby(float dt) {
         EnableCursor();
         return;
     }
+    if (Online() && (IsKeyPressed(KEY_R) || (pad && IsGamepadButtonPressed(0, GAMEPAD_BUTTON_RIGHT_FACE_UP)))) {
+        game.menu = MENU_ROOM;
+        EnableCursor();
+        return;
+    }
     Fighter& me = game.f[0];
     PlayerLook(me);
     PlayerMove(me, dt, false);
-    int on = -1;
-    for (size_t i = 0; i < pads.size(); i++)
-        if (Vector2Distance({me.pos.x, me.pos.z}, {pads[i].pos.x, pads[i].pos.z}) < 1.15f && me.pos.y < 0.5f)  {on = (int)i; }
-    if (on != game.padIndex) { game.padIndex = on; game.padT = 2.f; }
-    if (on >= 0) {
-        game.padT -= dt;
-        if (game.padT <= 0) {
-            if (pads[on].perTeam == 0) { StartRange(); }
-            else { StartMatch(pads[on].perTeam, pads[on].ffa); }
-        }
+    const int on = PadAt(me.pos);
+    if (on != game.padIndex) { game.padIndex = on; game.padT = PAD_TIME; }
+    if (on < 0) return;
+    // Online, the match pads are shared: the host starts one when everyone stands on it (net/Host.cpp).
+    // The range is just for you, so it still works on your own.
+    if (Online() && pads[on].perTeam != 0) return;
+    game.padT -= dt;
+    if (game.padT <= 0) {
+        if (pads[on].perTeam == 0) { StartRange(); }
+        else { StartMatch(pads[on].perTeam, pads[on].ffa); }
     }
+}
+
+// --- Drawing ---
+
+// The "BOLT & BLADE" sign on the back wall, drawn once into a texture.
+static Texture2D TitleTexture() {
+    static Texture2D tex{};
+    if (tex.id == 0) {
+        Image img = ImageTextEx(GetFontDefault(), "BOLT & BLADE", 40, 4, WHITE);
+        tex = LoadTextureFromImage(img);
+        UnloadImage(img);
+        SetTextureFilter(tex, TEXTURE_FILTER_POINT);
+    }
+    return tex;
+}
+
+// A flat textured quad on a wall facing +z, centred on c.
+static void WallSign(Texture2D tex, Vector3 c, float w, float h, Color tint) {
+    rlSetTexture(tex.id);
+    rlBegin(RL_QUADS);
+    rlColor4ub(tint.r, tint.g, tint.b, tint.a);
+    rlTexCoord2f(0, 1); rlVertex3f(c.x - w / 2, c.y - h / 2, c.z);
+    rlTexCoord2f(1, 1); rlVertex3f(c.x + w / 2, c.y - h / 2, c.z);
+    rlTexCoord2f(1, 0); rlVertex3f(c.x + w / 2, c.y + h / 2, c.z);
+    rlTexCoord2f(0, 0); rlVertex3f(c.x - w / 2, c.y + h / 2, c.z);
+    rlEnd();
+    rlSetTexture(0);
+}
+
+// A glowing strip on the floor from a to b.
+static void FloorStrip(Vector2 a, Vector2 b, float width, Color c) {
+    const Vector2 d = Vector2Subtract(b, a);
+    const float len = Vector2Length(d);
+    rlPushMatrix();
+    rlTranslatef((a.x + b.x) / 2, 0.006f, (a.y + b.y) / 2);
+    rlRotatef(atan2f(d.x, d.y) * RAD2DEG, 0, 1, 0);
+    DrawCubeS({0, 0, 0}, width, 0.004f, len, c);
+    rlPopMatrix();
+}
+
+// A ring of short segments lying flat, turning slowly.
+static void FloorRing(Vector3 c, float r, int segs, float spin, float thick, Color col) {
+    for (int i = 0; i < segs; i++) {
+        const float a = spin + i * 2 * PI / segs;
+        rlPushMatrix();
+        rlTranslatef(c.x + sinf(a) * r, c.y, c.z + cosf(a) * r);
+        rlRotatef(a * RAD2DEG + 90, 0, 1, 0);
+        DrawCubeS({0, 0, 0}, 2 * PI * r / segs * 0.6f, 0.02f, thick, col);
+        rlPopMatrix();
+    }
+}
+
+static void DrawPads(float t) {
+    const int sharedPad = Online() ? net.padIndex : -1;
+    for (size_t i = 0; i < pads.size(); i++) {
+        const Pad& p = pads[i];
+        const bool mine = (int)i == game.padIndex, counting = (int)i == sharedPad || (mine && (!Online() || p.perTeam == 0));
+        const float glow = counting ? 1.f : mine ? 0.95f : 0.72f + 0.08f * sinf(t * 2.f + i);
+        // Lane from the middle of the room to the pad.
+        const Vector2 dir = Vector2Normalize({p.pos.x, p.pos.z});
+        FloorStrip(Vector2Scale(dir, 2.4f), Vector2Add({p.pos.x, p.pos.z}, Vector2Scale(dir, -1.45f)), 0.14f, Fade(p.col, 0.55f));
+        // The pad: dark base, glowing top, a spinning ring of lights around the edge.
+        DrawCylinder(p.pos, 1.38f, 1.42f, 0.12f, 40, {38, 42, 58, 255});
+        DrawCylinder({p.pos.x, 0.12f, p.pos.z}, 1.12f, 1.12f, 0.03f, 40, Shade(p.col, glow));
+        DrawCylinder({p.pos.x, 0.15f, p.pos.z}, 0.55f, 0.55f, 0.005f, 32, Shade(p.col, glow * 1.15f));
+        FloorRing({p.pos.x, 0.135f, p.pos.z}, 1.26f, 18, t * (counting ? 2.4f : 0.6f) + i, 0.06f, Shade(p.col, 1.2f));
+        // A hologram ring hovering above it.
+        const float bob = 0.08f * sinf(t * 1.6f + i);
+        DrawCylinderWires({p.pos.x, 2.25f + bob, p.pos.z}, 0.75f, 0.75f, 0.02f, 32, Fade(p.col, 0.7f));
+        DrawCylinderWires({p.pos.x, 2.45f + bob, p.pos.z}, 0.55f, 0.55f, 0.02f, 32, Fade(p.col, 0.5f));
+        DrawCubeS({p.pos.x, 3.62f, LOBBY_R - 0.12f}, 2.6f, 0.12f, 0.18f, p.col);   // colour strip on the sign
+    }
+}
+
+// See-through things go last, after everything solid, so they don't hide what's behind them.
+static void DrawGlassAndLight() {
+    const int sharedPad = Online() ? net.padIndex : -1;
+    for (size_t i = 0; i < pads.size(); i++) {   // pad countdown: a column of light that fills up
+        const Pad& p = pads[i];
+        const bool mine = (int)i == game.padIndex;
+        const bool counting = (int)i == sharedPad || (mine && (!Online() || p.perTeam == 0));
+        if (!counting) continue;
+        const float fill = (int)i == sharedPad ? 1.f - net.padT / 3.f : 1.f - game.padT / PAD_TIME;
+        DrawCylinder({p.pos.x, 0.15f, p.pos.z}, 1.1f, 1.1f, 0.1f + 2.4f * Clamp(fill, 0.f, 1.f), 40, Fade(p.col, 0.2f));
+    }
+    DrawCylinder({0, 0.98f, 0}, 1.04f, 1.04f, 1.6f, 32, Fade({180, 220, 255, 255}, 0.08f));  // the armory's glass case
+    DrawCylinderWires({0, 0.98f, 0}, 1.04f, 1.04f, 1.6f, 16, Fade(WHITE, 0.25f));
+    DrawCylinder({0, 0.98f, 0}, 0.1f, 1.1f, 4.6f, 24, Fade({255, 240, 200, 255}, 0.05f));    // its spotlight
+}
+
+// The armory in the middle of the room: your equipped rifle and knife, turning on a pedestal under a spotlight.
+static void DrawArmory(float t) {
+    FloorRing({0, 0.012f, 0}, 2.25f, 40, -t * 0.25f, 0.06f, {255, 200, 60, 255});
+    FloorRing({0, 0.012f, 0}, 2.05f, 60, t * 0.15f, 0.03f, {255, 200, 60, 140});
+    DrawCylinder({0, 0, 0}, 1.05f, 1.15f, 0.9f, 32, {40, 44, 58, 255});
+    DrawCylinder({0, 0.9f, 0}, 1.1f, 1.1f, 0.08f, 32, {255, 200, 60, 255});
+    if (!WeaponModelsLoaded()) return;
+    rlPushMatrix();   // the rifle, turning
+    rlTranslatef(0, 1.85f, 0);
+    rlRotatef(t * 28.f, 0, 1, 0);
+    rlScalef(1.3f, 1.3f, 1.3f);
+    rlTranslatef(0, 0, 0.98f);
+    DrawSniperModel(EquippedSkin(W_SNIPER), {0.05f, 0.025f, -0.78f}, {0, -0.085f, -0.86f}, {34, 35, 39, 255});
+    if (const Charm* charm = EquippedCharm()) {   // its charm, swaying a little under the sling loop
+        for (int i = 1; i <= 4; i++) DrawSphere({-0.07f, 0.02f - 0.017f * i, -0.97f}, 0.005f, {200, 200, 208, 255});
+        rlPushMatrix();
+        rlTranslatef(-0.07f, 0.02f - 0.073f, -0.97f);
+        rlScalef(1.8f, 1.8f, 1.8f);
+        rlRotatef(sinf(t * 1.7f) * 12.f, 0, 0, 1);
+        DrawCharmModel(charm->cat);
+        rlPopMatrix();
+    }
+    rlPopMatrix();
+    rlPushMatrix();   // the knife, turning the other way below it
+    rlTranslatef(0, 1.35f, 0);
+    rlRotatef(-t * 40.f, 0, 1, 0);
+    rlRotatef(90, 0, 1, 0);
+    rlScalef(2.2f, 2.2f, 2.2f);
+    rlTranslatef(0, 0, 0.12f);
+    DrawKnifeModelMesh(EquippedSkin(W_KNIFE));
+    rlPopMatrix();
 }
 
 void DrawLobby3D(Camera3D& cam) {
     BeginMode3D(cam);
     DrawWorld();
     const float t = (float)GetTime();
-    for (size_t i = 0; i < pads.size(); i++) {
-        const Pad& p = pads[i];
-        const bool active = (int)i == game.padIndex;
-        DrawCylinder(p.pos, 1.3f, 1.3f, 0.05f, 40, {52, 58, 78, 255});
-        const float glow = active ? 1.f : 0.72f + 0.08f * sinf(t * 2.f + i);
-        DrawCylinder({p.pos.x, 0.05f, p.pos.z}, 1.1f, 1.1f, 0.04f, 40, Shade(p.col, glow));
-        DrawCubeS({p.pos.x, 3.62f, LOBBY_R - 0.12f}, 2.6f, 0.12f, 0.18f, p.col);   // color strip on the sign
-        if (active) {
-            DrawCylinder({p.pos.x, 0.09f, p.pos.z}, 1.1f, 1.1f, 0.1f + 2.4f * (1.f - game.padT / 2.f), 40, Fade(p.col, 0.2f));
-        }
-    }
+    DrawPads(t);
+    DrawArmory(t);
+    WallSign(TitleTexture(), {0, 4.3f, -LOBBY_R + 0.04f}, 9.6f, 1.25f, {255, 200, 60, 255});
+    // Everyone else in the room, walking around.
+    if (Online())
+        for (size_t k = 0; k < net.members.size(); k++)
+            if ((int)k != MyIndex() && net.members[k].inLobby) DrawFighter(net.members[k].avatar);
+    DrawGlassAndLight();
     EndMode3D();
 }
 
+static bool OnScreen(Vector3 p, const Camera3D& cam) {
+    return Vector3DotProduct(Vector3Subtract(p, cam.position), Vector3Subtract(cam.target, cam.position)) > 0;
+}
+
+// Online: who's in the room, top left.
+static void DrawRoomPanel(int sw) {
+    (void)sw;
+    const int n = (int)net.members.size();
+    const float x = 16, y = 58, w = 260, h = 66.f + n * 22;
+    DrawRectangleRounded({x, y, w, h}, 0.12f, 8, {20, 22, 30, 205});
+    std::string host = n ? net.members[0].name : "";
+    const char* title = NetIsHost() ? "YOUR LOBBY" : TextFormat("%s'S LOBBY", host.c_str());
+    DrawText(title, (int)x + 12, (int)y + 10, 16, {255, 200, 60, 255});
+    DrawText(TextFormat("%d / %d players   %s", n, NetCap(), net.bots ? "bots fill" : "players only"), (int)x + 12, (int)y + 30, 12, LIGHTGRAY);
+    for (int k = 0; k < n; k++) {
+        const NetMember& m = net.members[k];
+        const float ry = y + 50 + k * 22;
+        const bool here = k == MyIndex() ? game.screen == SCR_LOBBY : m.inLobby;
+        DrawCircle((int)x + 18, (int)ry + 8, 4, here ? Color{90, 220, 120, 255} : Color{120, 120, 130, 255});
+        DrawText(m.name.c_str(), (int)x + 30, (int)ry + 1, 15, k == MyIndex() ? Color{255, 230, 150, 255} : WHITE);
+        if (k == 0) DrawText("HOST", (int)(x + w - 48), (int)ry + 3, 12, GOLD);
+    }
+    DrawText(IsGamepadAvailable(0) ? "Y  ROOM / INVITE FRIENDS" : "R  ROOM / INVITE FRIENDS", (int)x + 12, (int)(y + h - 18), 12, GRAY);
+}
+
 void DrawLobbyHUD(Camera3D& cam, int sw, int sh) {
+    const bool online = Online();
     for (size_t i = 0; i < pads.size(); i++) {
         const Pad& pd = pads[i];
         const Vector3 lp = {pd.pos.x, 2.95f, LOBBY_R - 0.3f};
-        if (Vector3DotProduct(Vector3Subtract(lp, cam.position), Vector3Subtract(cam.target, cam.position)) <= 0) { continue; }
+        if (!OnScreen(lp, cam)) { continue; }
         const Vector2 s = GetWorldToScreen(lp, cam);
         TextC(pd.label, s.x, s.y - 16, 24, WHITE);
         TextC(pd.ffa ? "6 PLAYERS" : pd.perTeam == 0 ? "SENS TEST" : TextFormat("%d VS %d", pd.perTeam, pd.perTeam), s.x, s.y + 12, 11, pd.col);
+        // Online: how many are standing on each pad, and whether the room fits that mode.
+        if (online && pd.perTeam != 0) {
+            int count = PadAt(game.f[0].pos) == (int)i ? 1 : 0;
+            for (size_t k = 0; k < net.members.size(); k++)
+                if ((int)k != MyIndex() && net.members[k].inLobby && PadAt(net.members[k].avatar.pos) == (int)i) count++;
+            const Vector3 hp = {pd.pos.x, 2.75f, pd.pos.z};
+            if (OnScreen(hp, cam)) {
+                const Vector2 h = GetWorldToScreen(hp, cam);
+                const bool fits = (int)net.members.size() <= PadCap((int)i);
+                TextC(fits ? TextFormat("%d / %d", count, (int)net.members.size()) : "TOO MANY", h.x, h.y, 16, fits ? WHITE : Color{255, 120, 110, 255});
+            }
+        }
     }
-    TextC("SNIPER DUELS", 120, 18, 28, {255, 200, 60, 255});
+    // Name tags over everyone else.
+    if (online)
+        for (size_t k = 0; k < net.members.size(); k++) {
+            const NetMember& m = net.members[k];
+            if ((int)k == MyIndex() || !m.inLobby) continue;
+            const Vector3 head = {m.avatar.pos.x, m.avatar.pos.y + m.avatar.eyeH + 0.55f, m.avatar.pos.z};
+            if (!OnScreen(head, cam) || Vector3Distance(head, cam.position) > 30) continue;
+            const Vector2 s = GetWorldToScreen(head, cam);
+            const int tw = MeasureText(m.name.c_str(), 16);
+            DrawRectangleRounded({s.x - tw / 2.f - 8, s.y - 4, tw + 16.f, 24}, 0.5f, 6, {20, 22, 30, 180});
+            DrawText(m.name.c_str(), (int)(s.x - tw / 2.f), (int)s.y, 16, k == 0 ? GOLD : WHITE);
+        }
+    // The armory's label.
+    const Vector3 al = {0, 2.75f, 0};
+    if (OnScreen(al, cam) && Vector3Distance(al, cam.position) < 14) {
+        const Vector2 s = GetWorldToScreen(al, cam);
+        TextC("ARMORY", s.x, s.y - 30, 20, {255, 200, 60, 255});
+        const Skin *rs = EquippedSkin(W_SNIPER), *ks = EquippedSkin(W_KNIFE);
+        TextC(rs ? CATALOG[rs->cat].name : "Default rifle", s.x, s.y - 6, 13, rs ? RARITY_COLOR[CATALOG[rs->cat].rarity] : LIGHTGRAY);
+        TextC(ks ? CATALOG[ks->cat].name : "Default knife", s.x, s.y + 10, 13, ks ? RARITY_COLOR[CATALOG[ks->cat].rarity] : LIGHTGRAY);
+    }
+
+    TextC("BOLT & BLADE", 120, 18, 28, {255, 200, 60, 255});
     DrawRectangleRounded({(float)sw - 190, 16, 170, 36}, 0.5f, 8, {20, 22, 30, 200});
     TextC(TextFormat("%d COINS", profile.coins), sw - 105.f, 26, 18, GOLD);
-    const char* hint = IsGamepadAvailable(0) ?    "WALK ONTO A PAD TO QUEUE     START  PAUSE     SELECT  MENU"
-                                                : "WALK ONTO A PAD TO QUEUE     ESC  PAUSE     TAB  CASES / INVENTORY / SETTINGS";
+    if (online) DrawRoomPanel(sw);
+    const char* hint = online ? (IsGamepadAvailable(0) ? "STAND ON A PAD TOGETHER TO PLAY     Y  ROOM     START  PAUSE"
+                                                       : "STAND ON A PAD TOGETHER TO PLAY     R  ROOM / INVITE     ESC  PAUSE     TAB  MENU")
+                              : (IsGamepadAvailable(0) ? "WALK ONTO A PAD TO QUEUE     START  PAUSE     SELECT  MENU"
+                                                       : "WALK ONTO A PAD TO QUEUE     ESC  PAUSE     TAB  CASES / INVENTORY / SETTINGS");
     const float hw = (float)MeasureText(hint, 14) + 40;
     DrawRectangleRounded({sw / 2.f - hw / 2, sh - 52.f, hw, 32}, 0.5f, 8, {20, 22, 30, 190});
     TextC(hint, sw / 2.f, sh - 43.f, 14, WHITE);
-    if (game.padIndex >= 0) {
+
+    // What the pad under me is doing.
+    auto bar = [&](const char* title, const char* sub, float fill, Color col) {
+        DrawRectangleRounded({sw / 2.f - 170, sh / 2.f + 50, 340, sub ? 80.f : 62.f}, 0.3f, 8, {20, 22, 30, 210});
+        TextC(title, sw / 2.f, sh / 2.f + 60, 22, WHITE);
+        DrawRectangleRounded({sw / 2.f - 130, sh / 2.f + 92, 260, 8}, 1.f, 6, {60, 64, 80, 255});
+        DrawRectangleRounded({sw / 2.f - 130, sh / 2.f + 92, 260 * Clamp(fill, 0.f, 1.f), 8}, 1.f, 6, col);
+        if (sub) TextC(sub, sw / 2.f, sh / 2.f + 108, 12, LIGHTGRAY);
+    };
+    if (online && net.padIndex >= 0) {
+        const Pad& pd = pads[net.padIndex];
+        bar(TextFormat("STARTING %s", pd.label), "everyone is on the pad", 1.f - net.padT / 3.f, pd.col);
+    } else if (game.padIndex >= 0) {
         const Pad& pd = pads[game.padIndex];
-        DrawRectangleRounded({sw / 2.f - 150, sh / 2.f + 50, 300, 62}, 0.3f, 8, {20, 22, 30, 210});
-        TextC(TextFormat("JOINING %s", pd.label), sw / 2.f, sh / 2.f + 60, 22, WHITE);
-        DrawRectangleRounded({sw / 2.f - 120, sh / 2.f + 92, 240, 8}, 1.f, 6, {60, 64, 80, 255});
-        DrawRectangleRounded({sw / 2.f - 120, sh / 2.f + 92, 240 * (1.f - game.padT / 2.f), 8}, 1.f, 6, pd.col);
+        if (!online || pd.perTeam == 0) {
+            bar(TextFormat("JOINING %s", pd.label), nullptr, 1.f - game.padT / PAD_TIME, pd.col);
+        } else {
+            const int H = (int)net.members.size();
+            const char* why = H > PadCap(game.padIndex) ? "too many players for this mode"
+                            : (!net.bots && H < 2) ? "players-only lobby: needs at least 2 players"
+                                                   : "waiting for everyone to stand on this pad";
+            bar(TextFormat("%s PAD", pd.label), why, 0.f, pd.col);
+        }
     }
     DrawCircle(sw / 2, sh / 2, 3.2f, Fade(BLACK, 0.4f));
     DrawCircle(sw / 2, sh / 2, 2.2f, WHITE);

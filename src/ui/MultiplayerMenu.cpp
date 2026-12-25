@@ -59,7 +59,7 @@ void MenuMultiplayer(int sw, int sh) {
     const char* yourVersion = TextFormat("YOUR VERSION  %s", VersionString().c_str());
     DrawText(yourVersion, (int)(jx + jw - MeasureText(yourVersion, 12)), 104, 12, GRAY);
     if (!steam) {
-        DrawText("Steam isn't running.\n\nOnline play goes through Steam, so open Steam,\nsign in, then restart Sniper Duels.\n\nPlaying against bots works without it.",
+        DrawText("Steam isn't running.\n\nOnline play goes through Steam, so open Steam,\nsign in, then restart Bolt & Blade.\n\nPlaying against bots works without it.",
                  (int)jx, 140, 16, {255, 190, 120, 255});
     } else {
         DrawText("OPEN GAMES", (int)jx, 136, 14, LIGHTGRAY);
@@ -89,7 +89,7 @@ void MenuMultiplayer(int sw, int sh) {
             if (Button({row.x + row.width - 100, row.y + 4, 92, 32}, joinLabel, net.mode == 0 && !g.info.busy && !full && sameVersion, {40, 90, 50, 255}))
                 NetJoin(g.id, g.info.name + "'s game");
         }
-        DrawText("Friends can also invite you from their room screen, or you can\nright-click them in your Steam friends list and pick \"Join Game\"\nwhile Sniper Duels is open.",
+        DrawText("Friends can also invite you from their room screen, or you can\nright-click them in your Steam friends list and pick \"Join Game\"\nwhile Bolt & Blade is open.",
                  (int)jx, sh - 170, 13, GRAY);
     }
     if (!net.status.empty()) TextC(net.status.c_str(), sw / 2.f, sh - 60.f, 16, {255, 210, 120, 255});
@@ -104,7 +104,7 @@ void MenuRoom(int sw, int sh) {
     std::string hostName = net.members.empty() ? "" : net.members[0].name;
     for (auto& ch : hostName) ch = (char)toupper((unsigned char)ch);
     DrawText(NetIsHost() ? "YOUR GAME" : TextFormat("%s'S GAME", hostName.c_str()), (int)x, (int)y, 30, {255, 200, 60, 255});
-    DrawText(TextFormat("%s   |   %s", ModeName(net.perTeam, net.ffa).c_str(), net.bots ? "empty slots filled with bots" : "players only"),
+    DrawText(TextFormat("%s room   |   %s", ModeName(net.roomPerTeam, net.roomFfa).c_str(), net.bots ? "empty slots filled with bots" : "players only"),
              (int)x, (int)y + 40, 18, LIGHTGRAY);
     DrawText(TextFormat("Version %s: everyone in this room has the same one", VersionString().c_str()), (int)x, (int)y + 64, 12, GRAY);
     y += 86;
@@ -125,7 +125,7 @@ void MenuRoom(int sw, int sh) {
             DrawText("Setting up your game on Steam...", (int)rx, (int)ry + 36, 16, GRAY);
         } else {
             if (Button({rx, ry + 34, 260, 44}, "INVITE FROM STEAM", true, {40, 70, 130, 255})) transport::InviteFriends();
-            DrawText("Opens the Steam overlay so you can pick friends.\nIf it doesn't open, friends can right-click you in\ntheir Steam friends list and pick \"Join Game\"\n(with Sniper Duels already open).",
+            DrawText("Opens the Steam overlay so you can pick friends.\nIf it doesn't open, friends can right-click you in\ntheir Steam friends list and pick \"Join Game\"\n(with Bolt & Blade already open).",
                      (int)rx, (int)ry + 88, 13, GRAY);
             DrawText(net.friendsOnly ? "FRIENDS ONLY: hidden from the public games list." : "PUBLIC: anyone can find this game in their list.",
                      (int)rx, (int)ry + 166, 13, LIGHTGRAY);
@@ -133,11 +133,18 @@ void MenuRoom(int sw, int sh) {
         DrawText("Everything goes through Steam: no router setup, and\nthe connection is encrypted. Only players in your\nSteam lobby can send anything to your game.",
                  (int)rx, (int)ry + 206, 13, {150, 200, 150, 255});
         const bool canStart = ready && (net.bots || net.members.size() >= 2);
-        if (Button({p.x + p.width - 250, p.y + p.height - 74, 220, 52}, "START MATCH", canStart, {40, 90, 50, 255})) NetHostStartMatch();
+        if (Button({p.x + p.width - 250, p.y + p.height - 74, 220, 52}, TextFormat("START %s", ModeName(net.roomPerTeam, net.roomFfa).c_str()),
+                   canStart, {40, 90, 50, 255}))
+            NetHostStartMatchMode(net.roomPerTeam, net.roomFfa);
         if (ready && !canStart) DrawText("Players only: waiting for at least 2 players", (int)(p.x + p.width - 430), (int)(p.y + p.height - 96), 13, GRAY);
     } else {
-        const int dots = (int)(GetTime() * 2) % 4;
-        DrawText(TextFormat("Waiting for the host to start the match%.*s", dots, "..."), (int)rx, (int)ry, 18, LIGHTGRAY);
+        DrawText("IN THE LOBBY", (int)rx, (int)ry, 20, WHITE);
+        DrawText("Walk around with everyone. When the whole room\nstands on the same pad, that mode starts\n(the host can also start the room's mode here).",
+                 (int)rx, (int)ry + 34, 14, LIGHTGRAY);
+    }
+    if (Button({p.x + p.width / 2 - 110, p.y + p.height - 74, 220, 52}, "BACK TO LOBBY", true, {45, 50, 70, 255})) {
+        game.menu = MENU_NONE;
+        DisableCursor();
     }
     if (Button({x, p.y + p.height - 74, 200, 52}, NetIsHost() ? "CLOSE GAME" : "LEAVE", true, {120, 40, 40, 255})) {
         NetLeave();

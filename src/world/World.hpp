@@ -1,6 +1,6 @@
 // Maps: generated textures, themes, the arena and lobby layouts, and wall collision rays.
-#ifndef SD_WORLD_WORLD_HPP
-#define SD_WORLD_WORLD_HPP
+#ifndef BB_WORLD_WORLD_HPP
+#define BB_WORLD_WORLD_HPP
 
 #include "../core/types.hpp"
 
@@ -12,9 +12,17 @@ struct Box { BoundingBox bb; int mat; };
 
 extern std::vector<Box> walls;
 
+// A ramp: a solid wedge filling bb, rising from bb.min.y at one end to bb.max.y at the other.
+enum RampDir { RAMP_UP_X, RAMP_DOWN_X, RAMP_UP_Z, RAMP_DOWN_Z };   // which way it climbs: +x, -x, +z, -z
+struct Ramp { BoundingBox bb; int dir; };
+
+extern std::vector<Ramp> ramps;
+
+float RampHeight(const Ramp& r, float x, float z);   // the slope's height above (x, z), clamped to the ramp
+
 extern std::vector<Box> decor;
 
-static const float ARENA_X = 15, ARENA_Z = 22;
+extern float arenaX, arenaZ;   // half the size of the match area (set by the map being played)
 
 struct Pad { Vector3 pos; const char* label; int perTeam; bool ffa; Color col; };
 
@@ -31,6 +39,6 @@ void  AddDecor(Vector3 mn, Vector3 mx, int mat);
 void  WallTrim(float X, float Z);
 void  BuildArena(int theme);
 void  BuildLobby();
-float RayWalls(Ray r, float maxDist);
+float RayWalls(Ray r, float maxDist);   // walls and ramps
 
 #endif

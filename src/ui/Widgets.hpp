@@ -1,6 +1,6 @@
 // Small UI pieces: buttons, text boxes, centered text, skin previews.
-#ifndef SD_UI_WIDGETS_HPP
-#define SD_UI_WIDGETS_HPP
+#ifndef BB_UI_WIDGETS_HPP
+#define BB_UI_WIDGETS_HPP
 
 #include "../core/types.hpp"
 #include "../skins/Skins.hpp"
@@ -21,8 +21,13 @@ bool UiFocused(Rectangle r);  // the controller highlight is on this area
 
 void DrawSkinPreview(const Skin* s, int weapon, Rectangle r);
 bool Button(Rectangle r, const char* text, bool enabled = true, Color base = {45, 50, 70, 255});
+// A slider for v between lo and hi: drag or click it with the mouse, arrow keys while pointing at it, or highlight it
+// with a controller and push left/right (padStep at a time). Snaps to step. True on the frames v changes.
+bool Slider(Rectangle r, float& v, float lo, float hi, float step, float padStep);
+bool SliderDragging();        // the mouse is holding a slider
 void DrawTextCentered(const char* t, int cx, int y, int fs, Color c);
 void DrawSkinCard(const Skin& s, Rectangle r, bool selected, bool equipped);
+void DrawCharmCard(const Charm& c, Rectangle r, bool selected, const char* tag = nullptr);   // tag: a small note in the corner
 void TextC(const char* t, float cx, float y, int fs, Color c, float spacing = -1);
 bool TextBox(Rectangle r, std::string& s, int maxLen, int id, bool codeChars);
 

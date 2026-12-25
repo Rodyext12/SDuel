@@ -10,6 +10,7 @@
 #include "../skins/Skins.hpp"
 #include "../ui/Widgets.hpp"
 #include "../world/World.hpp"
+#include "../world/Maps.hpp"
 
 // 20 targets pop up one at a time at a random angle from where you're aiming. For each one we measure
 // your first flick: how far you turned compared with how far you needed to turn. Turning too far means
@@ -50,8 +51,10 @@ struct RangeState {
 } rangeTest;
 
 static void BuildRange() {
+    SetCurrentMap(-1);
     SetTheme(0);
     walls.clear();
+    ramps.clear();
     decor.clear();
     const float R = RANGE_R, H = 4.f;
     AddBox({0, H / 2, R + 0.5f}, {R * 2 + 2, H, 1}, MAT_WALL);

@@ -1,13 +1,15 @@
 // Running a server: the room, starting matches, and checking what players send.
-#ifndef SD_NET_HOST_HPP
-#define SD_NET_HOST_HPP
+#ifndef BB_NET_HOST_HPP
+#define BB_NET_HOST_HPP
 
 #include "../core/types.hpp"
 #include "net_transport.hpp"
 
 void NetHost(int perTeam, bool ffa, bool bots, bool friendsOnly);
 void NetOnSpawnRound();
-void NetHostStartMatch();
+void NetHostStartMatch();                        // the mode in net.perTeam / net.ffa
+void NetHostStartMatchMode(int perTeam, bool ffa);
+void NetHostLobby(float dt);                     // lobby positions for everyone, and starting a match from a pad
 void NetHostBackToRoom();
 void NetHostSnapshot();
 void NetOnKill(int victim, int attacker, int weapon, bool head);

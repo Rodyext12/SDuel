@@ -1,4 +1,4 @@
-// Sniper Duels - a small arena shooter about quick-scoping and knife fights, built on raylib.
+// Bolt & Blade - a small arena shooter about quick-scoping and knife fights, built on raylib.
 //
 // This file opens the window and runs the main loop; everything else lives in the folders next to it
 // (see "Project layout" in README.md). Online play goes through Steam, in net/net_transport.cpp.
@@ -14,6 +14,7 @@
 #include "range/Range.hpp"
 #include "render/Scene.hpp"
 #include "render/ViewModel.hpp"
+#include "render/WeaponModels.hpp"
 #include "save/Profile.hpp"
 #include "skins/Skins.hpp"
 #include "ui/Hud.hpp"
@@ -21,6 +22,7 @@
 #include "ui/MultiplayerMenu.hpp"
 #include "ui/Widgets.hpp"
 #include "world/World.hpp"
+#include "world/Maps.hpp"
 
 // The Steam overlay (Shift+Tab, or the invite window) needs the mouse. While it's open the game lets go of
 // the cursor and ignores input; in a match it also opens the pause menu, so you come back to that.
@@ -41,10 +43,16 @@ static void HandleSteamOverlay() {
 int main() {
     transport::Init();  // before the window, so the Steam overlay can attach to it
     SetConfigFlags(FLAG_MSAA_4X_HINT | FLAG_WINDOW_RESIZABLE | FLAG_VSYNC_HINT);
-    InitWindow(1280, 720, "Sniper Duels");
+    InitWindow(1280, 720, "Bolt & Blade");
     SetExitKey(KEY_NULL);
     SetTargetFPS(144);
     LoadProfile();
+    LoadSkinImages();  // skins painted in Blender (assets/skins)
+    LoadWeaponModels();  // the Blender-made rifle and knife; the old drawn ones are used if the files are missing
+    LoadMaps();          // match maps made in Blender (assets/maps)
+    // Near clip at 8 cm (raylib's default is 1 cm): the depth buffer gets about 8x more precise, so surfaces
+    // close together far away don't flicker. Only the first-person gun uses a closer one (render/ViewModel.cpp).
+    rlSetClipPlanes(WORLD_NEAR, WORLD_FAR);
     GoToLobby();
 
     while (!WindowShouldClose() && !game.quit) {
@@ -169,6 +177,9 @@ int main() {
     SaveProfile();
     NetLeave();
     transport::Shutdown();
+    UnloadMaps();
+    UnloadWeaponModels();
+    UnloadSkinImages();
     CloseWindow();
     return 0;
 }

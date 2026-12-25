@@ -87,9 +87,15 @@ static void CheckRoundEnd() {
 }
 
 void UpdateMatch(float dt) {
-    const bool paused = game.menu == MENU_PAUSE;
+    const bool inSettings = game.menu == MENU_HUB_SETTINGS;   // opened from the pause menu
+    const bool paused = game.menu == MENU_PAUSE || inSettings;
     const bool padB = paused && IsGamepadAvailable(0) && IsGamepadButtonPressed(0, GAMEPAD_BUTTON_RIGHT_FACE_RIGHT);
     if (IsKeyPressed(KEY_ESCAPE) || padB || (IsGamepadAvailable(0) && IsGamepadButtonPressed(0, GAMEPAD_BUTTON_MIDDLE_RIGHT))) {
+        if (inSettings) {   // back out of Settings to the pause menu
+            SaveProfile();
+            game.menu = MENU_PAUSE;
+            return;
+        }
         if (game.phase != PH_MATCH_END) {
             game.menu = paused ? MENU_NONE : MENU_PAUSE;
             if (game.menu == MENU_PAUSE) { EnableCursor(); }
@@ -97,7 +103,10 @@ void UpdateMatch(float dt) {
             return;
         }
     }
-    if (game.phase == PH_MATCH_END) return;
+    if (game.phase == PH_MATCH_END) {
+        if (paused) game.menu = MENU_NONE;   // an online match ended while you were in the menu: show the results
+        return;
+    }
     // Offline, the pause menu stops the game. Online it can't: the host runs the match for everyone, so
     // the match keeps going and only your own controls stop while the menu is open.
     const bool online = NetIsHost() || NetIsClient();

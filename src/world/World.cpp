@@ -1,4 +1,6 @@
 #include "World.hpp"
+#include "Maps.hpp"
+#include "Nav.hpp"
 #include "../core/Utils.hpp"
 
 // Every texture is generated in code when a map loads, so there are no image files to ship.
@@ -13,9 +15,9 @@ static const Theme THEMES[] = {
     // 1: Frost Port - steel-blue panels, rust crates, red/white hazard stripes, pale winter sky
     {{196, 206, 222, 255}, {52, 74, 116, 255}, {220, 66, 58, 255}, {238, 238, 242, 255}, {160, 164, 172, 255},
      {178, 74, 52, 255}, {92, 98, 112, 255}, {220, 240, 255, 255}, {96, 150, 220, 255}, {220, 236, 250, 255}},
-    // 2: Lobby - clean white panels with mint accents
-    {{232, 234, 238, 255}, {56, 150, 132, 255}, {70, 180, 160, 255}, {240, 242, 244, 255}, {200, 204, 212, 255},
-     {120, 132, 156, 255}, {120, 126, 140, 255}, {255, 250, 230, 255}, {150, 190, 230, 255}, {235, 242, 250, 255}},
+    // 2: Lobby - a dusk arena: dark slate panels, gold trim, warm lamps, so the glowing pads stand out
+    {{74, 80, 104, 255}, {40, 44, 62, 255}, {255, 190, 60, 255}, {34, 36, 46, 255}, {88, 92, 108, 255},
+     {120, 132, 156, 255}, {52, 56, 72, 255}, {255, 214, 150, 255}, {36, 42, 96, 255}, {250, 150, 110, 255}},
 };
 
 struct MatInfo { Texture2D tex{}; float tw = 1, th = 1; bool topAnchor = false; };
@@ -168,6 +170,45 @@ void DrawCubeS(Vector3 p, float w, float h, float l, Color c) {
 }
 
 std::vector<Box> walls;   // solid
+std::vector<Ramp> ramps;  // solid slopes (only the Blender maps have them)
+
+float RampHeight(const Ramp& r, float x, float z) {
+    const BoundingBox& b = r.bb;
+    float t;   // 0 at the low end, 1 at the high end
+    switch (r.dir) {
+        case RAMP_UP_X:   t = (x - b.min.x) / (b.max.x - b.min.x); break;
+        case RAMP_DOWN_X: t = (b.max.x - x) / (b.max.x - b.min.x); break;
+        case RAMP_UP_Z:   t = (z - b.min.z) / (b.max.z - b.min.z); break;
+        default:          t = (b.max.z - z) / (b.max.z - b.min.z); break;
+    }
+    return b.min.y + Clamp(t, 0.f, 1.f) * (b.max.y - b.min.y);
+}
+
+// A corner of a ramp: t picks the low (0) or high (1) end, s one side or the other, top the slope or the floor.
+static Vector3 RampCorner(const Ramp& r, int t, int s, bool top) {
+    const BoundingBox& b = r.bb;
+    const bool alongX = r.dir == RAMP_UP_X || r.dir == RAMP_DOWN_X;
+    const bool rising = r.dir == RAMP_UP_X || r.dir == RAMP_UP_Z;
+    const float a = (t == 1) == rising ? (alongX ? b.max.x : b.max.z) : (alongX ? b.min.x : b.min.z);
+    const float c = s ? (alongX ? b.max.z : b.max.x) : (alongX ? b.min.z : b.min.x);
+    const float y = top && t == 1 ? b.max.y : b.min.y;
+    return alongX ? Vector3{a, y, c} : Vector3{c, y, a};
+}
+
+static float RayRamp(Ray ray, const Ramp& r) {
+    if (!GetRayCollisionBox(ray, r.bb).hit) return 1e9f;
+    auto P = [&](int t, int s, bool top) { return RampCorner(r, t, s, top); };
+    const RayCollision hits[4] = {
+        GetRayCollisionQuad(ray, P(0, 0, true), P(0, 1, true), P(1, 1, true), P(1, 0, true)),     // the slope
+        GetRayCollisionQuad(ray, P(1, 0, false), P(1, 1, false), P(1, 1, true), P(1, 0, true)),   // the high end
+        GetRayCollisionTriangle(ray, P(0, 0, false), P(1, 0, false), P(1, 0, true)),             // the sides
+        GetRayCollisionTriangle(ray, P(0, 1, false), P(1, 1, false), P(1, 1, true)),
+    };
+    float best = 1e9f;
+    for (const RayCollision& h : hits)
+        if (h.hit && h.distance < best) best = h.distance;
+    return best;
+}
 
 std::vector<Box> decor;   // visual only
 
@@ -196,11 +237,31 @@ void WallTrim(float X, float Z) {
     }
 }
 
-void BuildArena(int theme) {
-    SetTheme(theme);
+float arenaX = 15, arenaZ = 22;
+
+// The map for a round: one of the Blender maps (in turn), or the built-in test arena if their files are missing.
+void BuildArena(int round) {
     walls.clear();
+    ramps.clear();
     decor.clear();
-    const float X = ARENA_X, Z = ARENA_Z, H = 8.f;
+    if (MapCount() > 0) {
+        const int i = round % MapCount();
+        const GameMap& m = GetMap(i);
+        SetCurrentMap(i);
+        for (const BoundingBox& b : m.boxes) walls.push_back({b, -1});   // -1: collision only, the model draws it
+        ramps = m.ramps;
+        arenaX = m.halfX;
+        arenaZ = m.halfZ;
+        skyTop = m.skyTop;
+        skyBottom = m.skyBottom;
+        BuildNav();   // where bots can walk (after the size is set: the grid covers the whole area)
+        return;
+    }
+    SetCurrentMap(-1);
+    SetTheme(round % 2);
+    arenaX = 15;
+    arenaZ = 22;
+    const float X = arenaX, Z = arenaZ, H = 8.f;
     AddBox({0, H / 2, Z + 0.5f}, {X * 2 + 2, H, 1}, MAT_WALL);
     AddBox({0, H / 2, -Z - 0.5f}, {X * 2 + 2, H, 1}, MAT_WALL);
     AddBox({X + 0.5f, H / 2, 0}, {1, H, Z * 2}, MAT_WALL);
@@ -231,13 +292,16 @@ void BuildArena(int theme) {
             AddDecor({std::min(px, ix) - 0.1f, 6.4f, pz - 0.25f}, {std::max(px, ix) + 0.1f, 6.65f, pz + 0.25f}, MAT_TRIM);
             AddDecor({ix - 0.35f, 6.25f, pz - 0.2f}, {ix + 0.35f, 6.4f, pz + 0.2f}, MAT_LAMP);
         }
+    BuildNav();
 }
 
 std::vector<Pad> pads;
 
 void BuildLobby() {
+    SetCurrentMap(-1);
     SetTheme(2);
     walls.clear();
+    ramps.clear();
     decor.clear();
     const float R = LOBBY_R;
     AddBox({0, 3, R + 0.5f}, {R * 2 + 2, 6, 1}, MAT_WALL);
@@ -258,6 +322,17 @@ void BuildLobby() {
         pads.push_back({{x, 0, 6.5f}, defs[i].l, defs[i].n, defs[i].f, defs[i].c});
         AddDecor({x - 1.3f, 2.2f, R - 0.2f}, {x + 1.3f, 3.7f, R - 0.04f}, MAT_DARK);
     }
+    // The armory pedestal in the middle (drawn as a round pedestal in lobby/Lobby.cpp; this keeps you out of it).
+    AddBox({0, 0.45f, 0}, {1.3f, 0.9f, 1.3f}, MAT_DARK);
+    // Lit pillars along the side walls, and benches at the back.
+    for (int side = -1; side <= 1; side += 2) {
+        for (const float z : {-8.5f, -3.f, 2.5f}) {
+            const float x = side * (R - 0.3f);
+            AddDecor({x - 0.3f, 0, z - 0.3f}, {x + 0.3f, 5.7f, z + 0.3f}, MAT_TRIM);
+            AddDecor({x - side * 0.33f - 0.03f, 0.6f, z - 0.1f}, {x - side * 0.33f + 0.03f, 4.8f, z + 0.1f}, MAT_LAMP);
+        }
+        AddBox({side * (R - 1.0f), 0.22f, -5.8f}, {0.7f, 0.44f, 2.6f}, MAT_DARK);
+    }
 }
 
 // How far a ray gets before it hits a wall (1e9 if it never does). Doesn't look at players.
@@ -266,6 +341,10 @@ float RayWalls(Ray r, float maxDist) {
     for (auto& w : walls) {
         const RayCollision c = GetRayCollisionBox(r, w.bb);
         if (c.hit && c.distance < best && c.distance <= maxDist) best = c.distance;
+    }
+    for (const Ramp& ramp : ramps) {
+        const float d = RayRamp(r, ramp);
+        if (d < best && d <= maxDist) best = d;
     }
     return best;
 }

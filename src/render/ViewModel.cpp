@@ -1,8 +1,10 @@
 #include "ViewModel.hpp"
+#include "WeaponModels.hpp"
 #include "../core/Utils.hpp"
 #include "../save/Profile.hpp"
 #include "../skins/Skins.hpp"
 #include "../world/World.hpp"
+#include "Scene.hpp"
 
 // raylib has no "clear only the depth buffer" call, so we borrow glClear for that one job:
 // wiping depth right before the gun is drawn keeps it from poking through walls.
@@ -78,27 +80,29 @@ static void DrawFlatDisc(Vector3 c, float r, Color col) {
     rlPopMatrix();
 }
 
-// Little dog-tag charm hanging from the rifle.
+// The charm on your rifle (if you've put one on): a short chain from the sling loop, then the charm's model,
+// swinging with the gun.
 static void DrawCharm(Vector3 a) {
+    const Charm* charm = EquippedCharm();
+    if (!charm) return;
     const Vector3 d = Vector3Normalize({sinf(view.charmAng.x), -1.f, sinf(view.charmAng.y)});
-    for (int i = 1; i <= 4; i++) {
-        DrawSphere(Vector3Add(a, Vector3Scale(d, 0.016f * i)), 0.005f, {200, 200, 208, 255});
+    DrawSphere(a, 0.0065f, {150, 154, 162, 255});   // the eyelet it hangs from
+    for (int i = 1; i <= 2; i++) {
+        DrawSphere(Vector3Add(a, Vector3Scale(d, 0.015f * i)), 0.0045f, {200, 200, 208, 255});
     }
-    const Vector3 h = Vector3Add(a, Vector3Scale(d, 0.1f));
-    const Skin* sk = EquippedSkin(W_SNIPER);
-    const Color stripe = sk ? RARITY_COLOR[CATALOG[sk->cat].rarity] : Color{120, 200, 200, 255};
+    const Vector3 h = Vector3Add(a, Vector3Scale(d, 0.036f));
     rlPushMatrix();
     rlTranslatef(h.x, h.y, h.z);
+    rlScalef(1.5f, 1.5f, 1.5f);   // bigger than life, so you can make it out on the rifle
     rlRotatef(view.charmAng.x * 50.f, 0, 0, 1);
-    rlRotatef(20.f + view.charmAng.y * 40.f, 0, 1, 0);
-    DrawCubeS({0, 0, 0}, 0.034f, 0.05f, 0.006f, {196, 200, 208, 255});
-    DrawCubeS({0, -0.012f, 0.0035f}, 0.026f, 0.008f, 0.002f, stripe);
-    DrawSphere({0, 0.02f, 0}, 0.005f, {90, 92, 100, 255});
+    rlRotatef(15.f + view.charmAng.y * 40.f, 0, 1, 0);   // its face (+z) looks back at you, turned a little
+    DrawCharmModel(charm->cat);
     rlPopMatrix();
 }
 
-// Tanto-style knife: blade along -z with an angled tip, cord-wrapped handle along +z.
-static void DrawKnifeModel(const Skin* skin) {
+// Tanto-style knife drawn from boxes: blade along -z with an angled tip, cord-wrapped handle along +z.
+// Only used when the Blender model files are missing.
+static void DrawKnifeBlocks(const Skin* skin) {
     const int N = 16;
     const float L = 0.26f;
     for (int i = 0; i < N; i++) {
@@ -121,6 +125,7 @@ void DrawViewModel(const Fighter& character) {
     rlDrawRenderBatchActive();
     glClear(0x00000100);  // GL_DEPTH_BUFFER_BIT
     const Camera3D vc{{0, 0, 0}, {0, 0, -1}, {0, 1, 0}, 55, CAMERA_PERSPECTIVE};
+    rlSetClipPlanes(0.01, 100.0);   // the gun sits right in front of the camera
     BeginMode3D(vc);
     const Skin* skin = EquippedSkin(character.weapon);
     const float horiz = sqrtf(character.vel.x * character.vel.x + character.vel.z * character.vel.z);
@@ -169,45 +174,49 @@ void DrawViewModel(const Fighter& character) {
         rlTranslatef(0, 0, 0.8f);
 
         const Color dark{24, 25, 28, 255}, metal{42, 44, 48, 255}, silver{172, 178, 186, 255};
-        const Color tube = skin ? Shade(SkinColorAt(skin, 0, 0.35f, 0.85f), 0.95f) : Color{34, 35, 39, 255};
+        const Color tube{34, 35, 39, 255};  // the scope stays black; the skin is on the stock and magazine
         float magOff = 0;
         if (character.reloadT > 0) {
             magOff = rp < 0.45f ? Smooth((rp - 0.12f) / 0.2f) * 0.6f : (1.f - Smooth((rp - 0.45f) / 0.22f)) * 0.5f;
         }
         const Vector3 magPos{0, -0.085f - magOff, -0.86f};
 
-        DrawCylinderEx({0, 0, -1.12f}, {0, 0, -1.62f}, 0.017f, 0.014f, 10, dark);          // barrel
-        DrawCylinderEx({0, 0, -1.6f}, {0, 0, -1.69f}, 0.025f, 0.025f, 10, dark);           // muzzle brake
-        const int N = 12;
-        for (int i = 0; i < N; i++) {                                                      // body, painted by skin
-            const float u = i / float(N - 1);
-            const float z = -1.12f + i * 0.06f;
-            DrawCubeS({0, 0, z}, 0.085f, 0.1f, 0.061f, SkinColorAt(skin, 0, u, 0.5f));
-            DrawCubeS({0, 0.045f, z}, 0.086f, 0.012f, 0.061f, Shade(SkinColorAt(skin, 0, u, 0.1f), 1.1f));
+        const Vector3 boltPos{0.05f, 0.025f + boltArc * 0.025f, -0.78f + boltArc * 0.11f};
+        if (WeaponModelsLoaded()) {
+            DrawSniperModel(skin, boltPos, magPos, tube);  // the Blender model (render/WeaponModels)
+        } else {  // no model files: the rifle drawn from boxes
+            DrawCylinderEx({0, 0, -1.12f}, {0, 0, -1.62f}, 0.017f, 0.014f, 10, dark);          // barrel
+            DrawCylinderEx({0, 0, -1.6f}, {0, 0, -1.69f}, 0.025f, 0.025f, 10, dark);           // muzzle brake
+            const int N = 12;
+            for (int i = 0; i < N; i++) {                                                      // body, painted by skin
+                const float u = i / float(N - 1);
+                const float z = -1.12f + i * 0.06f;
+                DrawCubeS({0, 0, z}, 0.085f, 0.1f, 0.061f, SkinColorAt(skin, 0, u, 0.5f));
+                DrawCubeS({0, 0.045f, z}, 0.086f, 0.012f, 0.061f, Shade(SkinColorAt(skin, 0, u, 0.1f), 1.1f));
+            }
+            DrawCubeS({0, -0.025f, -0.36f}, 0.08f, 0.15f, 0.16f, SkinColorAt(skin, 0, 1.f, 0.8f));   // stock
+            DrawCubeS({0, -0.11f, -0.31f}, 0.075f, 0.05f, 0.06f, SkinColorAt(skin, 0, 0.9f, 0.9f));
+            DrawCubeS({0, -0.09f, -0.5f}, 0.05f, 0.09f, 0.05f, metal);                               // grip
+            DrawCubeS({0, -0.075f, -0.6f}, 0.02f, 0.04f, 0.07f, dark);                               // trigger guard
+            DrawCubeS(magPos, 0.055f, 0.1f, 0.085f, Shade(SkinColorAt(skin, 0, 0.5f, 0.2f), 0.8f));
+            DrawCubeS({0, 0.065f, -0.95f}, 0.03f, 0.04f, 0.03f, dark);                               // scope mounts
+            DrawCubeS({0, 0.065f, -0.76f}, 0.03f, 0.04f, 0.03f, dark);
+            const float sy = 0.1f;                                                                   // scope
+            DrawCylinderEx({0, sy, -1.08f}, {0, sy, -0.68f}, 0.034f, 0.034f, 16, tube);
+            DrawCylinderEx({0, sy, -1.08f}, {0, sy, -1.18f}, 0.034f, 0.052f, 16, tube);
+            DrawCylinderEx({0, sy, -1.18f}, {0, sy, -1.2f}, 0.054f, 0.054f, 16, silver);
+            DrawFlatDisc({0, sy, -1.201f}, 0.047f, {18, 24, 40, 255});
+            DrawCylinderEx({0, sy, -0.68f}, {0, sy, -0.6f}, 0.034f, 0.045f, 16, tube);
+            DrawCylinderEx({0, sy, -0.6f}, {0, sy, -0.585f}, 0.047f, 0.047f, 16, silver);
+            DrawFlatDisc({0, sy, -0.584f}, 0.04f, {14, 18, 30, 255});
+            DrawSphere({-0.014f, sy + 0.016f, -0.583f}, 0.007f, {150, 170, 210, 255});              // lens glint
+            DrawCylinderEx({0, sy + 0.03f, -0.88f}, {0, sy + 0.058f, -0.88f}, 0.018f, 0.018f, 10, silver);  // turrets
+            DrawCylinderEx({0.03f, sy, -0.88f}, {0.058f, sy, -0.88f}, 0.018f, 0.018f, 10, silver);
+            DrawCubeS(boltPos, 0.06f, 0.014f, 0.014f, {80, 80, 86, 255});
+            DrawSphere({boltPos.x + 0.035f, boltPos.y, boltPos.z}, 0.018f, {55, 55, 60, 255});
+            DrawCubeS({-0.05f, 0.02f, -0.97f}, 0.016f, 0.016f, 0.03f, {60, 60, 66, 255});  // sling loop
         }
-        DrawCubeS({0, -0.025f, -0.36f}, 0.08f, 0.15f, 0.16f, SkinColorAt(skin, 0, 1.f, 0.8f));   // stock
-        DrawCubeS({0, -0.11f, -0.31f}, 0.075f, 0.05f, 0.06f, SkinColorAt(skin, 0, 0.9f, 0.9f));
-        DrawCubeS({0, -0.09f, -0.5f}, 0.05f, 0.09f, 0.05f, metal);                               // grip
-        DrawCubeS({0, -0.075f, -0.6f}, 0.02f, 0.04f, 0.07f, dark);                               // trigger guard
-        DrawCubeS(magPos, 0.055f, 0.1f, 0.085f, Shade(SkinColorAt(skin, 0, 0.5f, 0.2f), 0.8f));
-        DrawCubeS({0, 0.065f, -0.95f}, 0.03f, 0.04f, 0.03f, dark);                               // scope mounts
-        DrawCubeS({0, 0.065f, -0.76f}, 0.03f, 0.04f, 0.03f, dark);
-        const float sy = 0.1f;                                                                   // scope
-        DrawCylinderEx({0, sy, -1.08f}, {0, sy, -0.68f}, 0.034f, 0.034f, 16, tube);
-        DrawCylinderEx({0, sy, -1.08f}, {0, sy, -1.18f}, 0.034f, 0.052f, 16, tube);
-        DrawCylinderEx({0, sy, -1.18f}, {0, sy, -1.2f}, 0.054f, 0.054f, 16, silver);
-        DrawFlatDisc({0, sy, -1.201f}, 0.047f, {18, 24, 40, 255});
-        DrawCylinderEx({0, sy, -0.68f}, {0, sy, -0.6f}, 0.034f, 0.045f, 16, tube);
-        DrawCylinderEx({0, sy, -0.6f}, {0, sy, -0.585f}, 0.047f, 0.047f, 16, silver);
-        DrawFlatDisc({0, sy, -0.584f}, 0.04f, {14, 18, 30, 255});
-        DrawSphere({-0.014f, sy + 0.016f, -0.583f}, 0.007f, {150, 170, 210, 255});              // lens glint
-        DrawCylinderEx({0, sy + 0.03f, -0.88f}, {0, sy + 0.058f, -0.88f}, 0.018f, 0.018f, 10, silver);  // turrets
-        DrawCylinderEx({0.03f, sy, -0.88f}, {0.058f, sy, -0.88f}, 0.018f, 0.018f, 10, silver);
-        const Vector3 boltPos{0.05f, 0.025f + boltArc * 0.025f, -0.78f + boltArc * 0.11f};              // bolt
-        DrawCubeS(boltPos, 0.06f, 0.014f, 0.014f, {80, 80, 86, 255});
-        DrawSphere({boltPos.x + 0.035f, boltPos.y, boltPos.z}, 0.018f, {55, 55, 60, 255});
-        DrawCubeS({-0.05f, 0.02f, -0.97f}, 0.016f, 0.016f, 0.03f, {60, 60, 66, 255});  // sling loop
-        DrawCharm({-0.07f, 0.02f, -0.97f});
+        DrawCharm({-0.046f, 0.045f, -0.9f});   // from the left of the scope mount: clear of your arm, and in view
         const float boltHand = Smooth(boltP / 0.15f) * (1.f - Smooth((boltP - 0.85f) / 0.15f));
         const Vector3 rHand = Vector3Lerp({0.02f, -0.08f, -0.5f}, {boltPos.x + 0.05f, boltPos.y, boltPos.z}, boltHand);
         const float magHand = character.reloadT > 0 ? Smooth((rp - 0.08f) / 0.08f) * (1.f - Smooth((rp - 0.66f) / 0.08f)) : 0.f;
@@ -216,16 +225,16 @@ void DrawViewModel(const Fighter& character) {
         DrawArmVM({-0.4f, -0.62f, -0.3f}, lHand);
         if (view.muzzleT > 0) {
             const float a = view.muzzleT / 0.06f;
-            DrawSphere({0, 0, -1.74f}, 0.02f + 0.035f * a, Fade({255, 240, 170, 255}, a));
-            DrawCubeS({0, 0, -1.76f}, 0.13f * a, 0.018f, 0.018f, Fade({255, 190, 60, 255}, a));
-            DrawCubeS({0, 0, -1.76f}, 0.018f, 0.13f * a, 0.018f, Fade({255, 190, 60, 255}, a));
+            DrawSphere({0, 0.016f, -1.74f}, 0.02f + 0.035f * a, Fade({255, 240, 170, 255}, a));
+            DrawCubeS({0, 0.016f, -1.76f}, 0.13f * a, 0.018f, 0.018f, Fade({255, 190, 60, 255}, a));
+            DrawCubeS({0, 0.016f, -1.76f}, 0.018f, 0.13f * a, 0.018f, Fade({255, 190, 60, 255}, a));
         }
     } else {
         const float pr = character.swingT > 0 ? 1.f - character.swingT : 0.f;
-        // Knife pose: idle (blade up at the right) blended toward the inspect pose
-        // (blade held sideways in front of you so you can see the skin).
-        Vector3 kp = Vector3Lerp({0.1f, -0.12f, -0.44f}, {-0.16f, 0.15f, -0.52f}, ins);  // both relative to the hip position
-        float rx = Lerp(70.f, 8.f, ins), ry = Lerp(14.f, 80.f, ins), rz = Lerp(-14.f, 6.f, ins), roll = Lerp(-75.f, -8.f, ins);
+        // Knife pose: idle (held low at the right, blade angled up toward the middle of the screen with the flat
+        // side showing, like the Roblox game that inspired this one) blended toward the inspect pose (blade sideways in front of you).
+        Vector3 kp = Vector3Lerp({-0.08f, 0.12f, -0.38f}, {-0.16f, 0.15f, -0.52f}, ins);  // both relative to the hip position
+        float rx = Lerp(25.f, 8.f, ins), ry = Lerp(30.f, 80.f, ins), rz = Lerp(-10.f, 6.f, ins), roll = Lerp(-55.f, -8.f, ins);
         if (view.inspectT > 0) {
             const float flip = Smooth((it - 0.42f) / 0.2f);       // turn the blade over to show the other side
             roll += 180.f * flip;
@@ -236,22 +245,29 @@ void DrawViewModel(const Fighter& character) {
         rlTranslatef(kp.x, kp.y, kp.z);
         if (character.swingT > 0 && !character.heavySwing) {  // light slash: sweep across the screen
             const float e = Smooth(pr), w = sinf(pr * PI), side = (float)character.swingSide;
-            rlTranslatef(side * Lerp(0.1f, -0.3f, e) * w, 0.04f * w, -0.12f * w);
-            rlRotatef(side * Lerp(55.f, -70.f, e) * w, 0, 1, 0);
-            rlRotatef(side * Lerp(-35.f, 60.f, e) * w, 0, 0, 1);
+            rlTranslatef(side * Lerp(0.12f, -0.36f, e) * w, Lerp(0.08f, -0.1f, e) * w, -0.06f * w);
+            rlRotatef(side * Lerp(30.f, -70.f, e) * w, 0, 0, 1);  // the blade swings over as it crosses the screen
+            rlRotatef(side * Lerp(-10.f, 20.f, e) * w, 0, 1, 0);
         } else if (character.swingT > 0) {  // heavy: wind up, then thrust
             const float wind = Smooth(pr / 0.35f), thr = Smooth((pr - 0.35f) / 0.15f), ret = Smooth((pr - 0.6f) / 0.4f);
             rlTranslatef(-0.12f * thr * (1 - ret), 0.05f * wind * (1 - ret), (0.12f * wind - 0.4f * thr) * (1 - ret));
             rlRotatef((25.f * wind - 55.f * thr) * (1 - ret), 1, 0, 0);
         }
-        DrawArmVM(Vector3Subtract({0.37f, -0.7f, -0.14f}, kp), {0.f, -0.03f, 0.06f});
+        // The hand wraps the grip just behind the guard: turn that point the same way the knife is turned below.
+        Vector3 grip = {0.f, -0.004f, -0.0105f};
+        grip = Vector3RotateByAxisAngle(grip, {0, 0, 1}, (rz + roll) * DEG2RAD);
+        grip = Vector3RotateByAxisAngle(grip, {0, 1, 0}, ry * DEG2RAD);
+        grip = Vector3RotateByAxisAngle(grip, {1, 0, 0}, rx * DEG2RAD);
+        DrawArmVM(Vector3Subtract({0.37f, -0.7f, -0.14f}, kp), grip);
         rlRotatef(rx, 1, 0, 0);
         rlRotatef(ry, 0, 1, 0);
         rlRotatef(rz, 0, 0, 1);
         rlRotatef(roll, 0, 0, 1);
         rlScalef(1.05f, 1.05f, 1.05f);
-        DrawKnifeModel(skin);
+        if (WeaponModelsLoaded()) { DrawKnifeModelMesh(skin); }
+        else { DrawKnifeBlocks(skin); }
     }
     rlPopMatrix();
     EndMode3D();
+    rlSetClipPlanes(WORLD_NEAR, WORLD_FAR);
 }

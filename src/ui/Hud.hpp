@@ -1,6 +1,6 @@
 // The in-match HUD and the scope overlay.
-#ifndef SD_UI_HUD_HPP
-#define SD_UI_HUD_HPP
+#ifndef BB_UI_HUD_HPP
+#define BB_UI_HUD_HPP
 
 #include "../core/types.hpp"
 

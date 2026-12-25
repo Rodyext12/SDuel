@@ -1,6 +1,6 @@
 // Shared includes for every file in the game: raylib and the standard library bits we use.
-#ifndef SD_CORE_TYPES_HPP
-#define SD_CORE_TYPES_HPP
+#ifndef BB_CORE_TYPES_HPP
+#define BB_CORE_TYPES_HPP
 
 // raylib is downloaded into the build folder, which has a different name on every machine (build/ on Linux,
 // out/build/x64-Debug/ in Visual Studio), so CMake tells the compiler where it is instead of a path here.

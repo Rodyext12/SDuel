@@ -1,6 +1,6 @@
 // Bot AI.
-#ifndef SD_GAME_BOTS_HPP
-#define SD_GAME_BOTS_HPP
+#ifndef BB_GAME_BOTS_HPP
+#define BB_GAME_BOTS_HPP
 
 #include "../core/types.hpp"
 

@@ -36,6 +36,8 @@ static Vector3 TurnToward(Vector3 v, Vector3 target, float maxAngle) {
     return {sinf(a) * len, v.y, cosf(a) * len};
 }
 
+static const float STEP_UP = 0.5f;   // tallest step you can walk up without jumping
+
 void MoveFighter(Fighter& character, Vector3 wish, bool jump, bool crouch, float dt) {
     const bool wasGrounded = character.grounded;
     float horiz = sqrtf(character.vel.x * character.vel.x + character.vel.z * character.vel.z);
@@ -98,6 +100,15 @@ void MoveFighter(Fighter& character, Vector3 wish, bool jump, bool crouch, float
     }
     character.pos.x += character.vel.x * dt;
     character.pos.z += character.vel.z * dt;
+    // Ramps: stand on the slope. Walking down, stay stuck to it instead of skipping off the top in little hops.
+    for (const Ramp& r : ramps) {
+        if (character.pos.x < r.bb.min.x || character.pos.x > r.bb.max.x || character.pos.z < r.bb.min.z || character.pos.z > r.bb.max.z) continue;
+        const float h = RampHeight(r, character.pos.x, character.pos.z);
+        const float above = (wasGrounded && character.vel.y <= 0) ? 0.35f : 0.f;   // how far down it pulls you on
+        if (character.vel.y <= 0 && character.pos.y <= h + above && character.pos.y >= h - STEP_UP) {
+            character.pos.y = h; character.vel.y = 0; character.grounded = true;
+        }
+    }
     // Push out of walls horizontally (circle vs AABB).
     for (auto& w : walls) {
         if (character.pos.y >= w.bb.max.y - 0.05f || character.pos.y + 1.8f <= w.bb.min.y) continue;
@@ -105,6 +116,11 @@ void MoveFighter(Fighter& character, Vector3 wish, bool jump, bool crouch, float
         const float cz = Clamp(character.pos.z, w.bb.min.z, w.bb.max.z);
         const float dx = character.pos.x - cx, dz = character.pos.z - cz;
         const float d2 = dx * dx + dz * dz;
+        // Low ledges (stairs, kerbs): step up onto them instead of being stopped.
+        if (d2 < RADIUS * RADIUS && character.grounded && w.bb.max.y - character.pos.y <= STEP_UP) {
+            character.pos.y = w.bb.max.y;
+            continue;
+        }
         if (d2 < RADIUS * RADIUS) {
             if (d2 > 1e-6f) {
                 const float d = sqrtf(d2), push = RADIUS - d;
@@ -119,6 +135,18 @@ void MoveFighter(Fighter& character, Vector3 wish, bool jump, bool crouch, float
                 else { character.pos.z = w.bb.max.z + RADIUS; }
             }
         }
+    }
+    // The sides and high end of a ramp are solid where the slope is too high to step onto.
+    for (const Ramp& r : ramps) {
+        if (character.pos.y + 1.8f <= r.bb.min.y || character.pos.y >= r.bb.max.y - 0.05f) continue;
+        const float cx = Clamp(character.pos.x, r.bb.min.x, r.bb.max.x);
+        const float cz = Clamp(character.pos.z, r.bb.min.z, r.bb.max.z);
+        const float dx = character.pos.x - cx, dz = character.pos.z - cz;
+        const float d2 = dx * dx + dz * dz;
+        if (d2 >= RADIUS * RADIUS || d2 < 1e-6f) continue;   // not touching, or standing on it (handled above)
+        if (character.pos.y >= RampHeight(r, cx, cz) - STEP_UP) continue;   // low enough to walk onto
+        const float d = sqrtf(d2), push = RADIUS - d;
+        character.pos.x += dx / d * push; character.pos.z += dz / d * push;
     }
     // Landing: camera dip, and chain into another slide if crouch is held (slide-hop).
     if (character.grounded && !wasGrounded) {

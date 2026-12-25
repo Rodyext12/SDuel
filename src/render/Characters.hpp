@@ -1,6 +1,6 @@
 // The blocky character models and their animations.
-#ifndef SD_RENDER_CHARACTERS_HPP
-#define SD_RENDER_CHARACTERS_HPP
+#ifndef BB_RENDER_CHARACTERS_HPP
+#define BB_RENDER_CHARACTERS_HPP
 
 #include "../core/types.hpp"
 #include "../game/Fighter.hpp"

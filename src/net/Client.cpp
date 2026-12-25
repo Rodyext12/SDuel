@@ -24,8 +24,15 @@ void NetClientHit(int victim, float dmg, bool head, const char* how) {
     transport::Send(0, w.b, true);
 }
 
+// Back into the lobby, standing a little to the side of the host so we don't all spawn in one spot.
+static void EnterLobby() {
+    GoToLobby();
+    const int k = net.myIndex;
+    game.f[0].pos.x = (k % 2 ? 1.f : -1.f) * 1.3f * ((k + 1) / 2);
+}
+
 static void NetClientRoundReset() {
-    BuildArena((game.round - 1) % 2);
+    BuildArena(game.round - 1);
     for (auto& character : game.f) {
         character.vel        = {0, 0, 0};
         character.hp         = 100;
@@ -173,7 +180,7 @@ static void ClientDropped(int reason) {
             case transport::REASON_HOST_LEFT: why = "The host closed the game."; break;
             case transport::REASON_LOBBY_FULL: why = "That game is full."; break;
             case transport::REASON_NOT_JOINABLE: why = "That game isn't taking players right now (a match is probably running). Try again when it ends."; break;
-            case transport::REASON_NOT_OURS: why = "That isn't a Sniper Duels game."; break;
+            case transport::REASON_NOT_OURS: why = "That isn't a Bolt & Blade game."; break;
             case transport::REASON_TIMEOUT: why = "Lost the connection to the host."; break;
             case transport::REASON_JOIN_FAILED: why = "Couldn't join that game. It may have just closed."; break;
             default: why = was ? "Disconnected from the host." : "Couldn't join that game."; break;
@@ -205,24 +212,59 @@ void NetClientHandle(const transport::Event& e) {
             ClientDropped(transport::REASON_NONE);
             break;
         case S_ROOM: {
-            net.perTeam = r.u8(); net.ffa = r.u8(); net.bots = r.u8(); r.u8();
+            net.roomPerTeam = r.u8(); net.roomFfa = r.u8(); net.bots = r.u8(); r.u8();
             const int n = r.u8();
+            std::vector<NetMember> old = net.members;
             net.members.clear();
-            for (int k = 0; k < n; k++) net.members.push_back({0, r.str(), -1});
+            for (int k = 0; k < n; k++) {
+                NetMember m;
+                m.name = r.str();
+                for (const NetMember& o : old) if (o.name == m.name) { m.avatar = o.avatar; m.inLobby = o.inLobby; }  // keep them where they were
+                net.members.push_back(m);
+            }
+            net.myIndex = r.u8();
             if (!net.inRoom && r.ok) {
                 net.inRoom = true;
-                if (game.screen == SCR_LOBBY) { game.menu = MENU_ROOM; EnableCursor(); }
+                net.status.clear();
+                // Into the host's lobby: walk around with everyone, and step onto a pad together to play.
+                if (game.screen == SCR_LOBBY) {
+                    EnterLobby();
+                    Toast("Joined " + net.members[0].name + "'s lobby. Stand on a pad together to play");
+                }
             }
+        } break;
+        case S_LOBBY: {   // where everyone is in the lobby, and the pad countdown
+            if (net.inMatch) break;
+            const float hostT = r.f32();
+            const int pad = r.u8() - 1;
+            const float padT = r.f32();
+            const int n = r.u8();
+            if (!r.ok || n != (int)net.members.size()) break;
+            for (int k = 0; k < n; k++) {
+                const bool here = r.u8();
+                NetMember& m = net.members[k];
+                if (!here) { m.inLobby = false; continue; }
+                const FState st = ReadFighter(r);
+                if (!r.ok) break;
+                if (!m.inLobby || Vector3Distance(TrailNewest(m.avatar), st.pos) > 4.f) TrailSnap(m.avatar, hostT, st.pos, st.yaw, st.pitch);
+                else TrailAdd(m.avatar, hostT, st.pos, st.yaw, st.pitch);
+                ApplyLook(m.avatar, st);
+                m.avatar.alive = true;
+                m.avatar.name = m.name;
+                m.avatar.team = k;
+                m.inLobby = true;
+            }
+            net.padIndex = pad < (int)pads.size() ? pad : -1;
+            net.padT = padT;
         } break;
         case S_START: NetClientStart(r); break;
         case S_SNAP: if (net.inMatch) NetClientSnapshot(r); break;
         case S_FEED: if (net.inMatch) NetClientFeed(r); break;
         case S_TRACER: if (net.inMatch) { Vector3 a = r.v3(), b = r.v3(); if (r.ok) game.tracers.push_back({a, b, 0.35f, {255, 120, 90, 255}}); } break;
-        case S_TOROOM:
+        case S_TOROOM:   // the match is over: back to the lobby with everyone
             net.inMatch = false;
-            GoToLobby();
-            game.menu = MENU_ROOM;
-            EnableCursor();
+            for (auto& m : net.members) { m.inLobby = false; TrailClear(m.avatar); }
+            EnterLobby();
             break;
     }
 }

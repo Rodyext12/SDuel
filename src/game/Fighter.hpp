@@ -1,6 +1,6 @@
 // A fighter (you, a bot or another player) and how they move: running, jumping, sliding, crouching.
-#ifndef SD_GAME_FIGHTER_HPP
-#define SD_GAME_FIGHTER_HPP
+#ifndef BB_GAME_FIGHTER_HPP
+#define BB_GAME_FIGHTER_HPP
 
 #include "../core/types.hpp"
 #include "../skins/Skins.hpp"

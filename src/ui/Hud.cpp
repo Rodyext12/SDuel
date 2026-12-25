@@ -6,6 +6,7 @@
 #include "../net/Multiplayer.hpp"
 #include "../save/Profile.hpp"
 #include "../skins/Skins.hpp"
+#include "Menus.hpp"
 #include "Widgets.hpp"
 
 RenderTexture2D scopeRT{};
@@ -230,9 +231,12 @@ void DrawMatchHUD(int sw, int sh, float scopeA) {
         DrawRectangle(0, 0, sw, sh, {0, 0, 0, 170});
         TextC("PAUSED", cx, cy - 120, 50, WHITE);
         if (Button({cx - 130, cy - 40, 260, 50}, "Resume")) { game.menu = MENU_NONE; DisableCursor(); }
-        if (Button({cx - 130, cy + 24, 260, 50}, NetIsHost() ? "End Match & Close Server" : NetIsClient() ? "Leave Match" : "Forfeit to Lobby",
+        if (Button({cx - 130, cy + 24, 260, 50}, "Settings")) game.menu = MENU_HUB_SETTINGS;
+        if (Button({cx - 130, cy + 88, 260, 50}, NetIsHost() ? "End Match & Close Server" : NetIsClient() ? "Leave Match" : "Forfeit to Lobby",
                    true, {120, 40, 40, 255})) {
             profile.losses++; SaveProfile(); NetLeave(); GoToLobby();
         }
+    } else if (game.menu == MENU_HUB_SETTINGS) {
+        MenuMatchSettings(sw, sh);
     }
 }

@@ -1,6 +1,6 @@
 // Your first-person gun and knife, and their animations.
-#ifndef SD_RENDER_VIEWMODEL_HPP
-#define SD_RENDER_VIEWMODEL_HPP
+#ifndef BB_RENDER_VIEWMODEL_HPP
+#define BB_RENDER_VIEWMODEL_HPP
 
 #include "../core/types.hpp"
 #include "../game/Fighter.hpp"

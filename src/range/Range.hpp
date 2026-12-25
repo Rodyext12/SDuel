@@ -1,6 +1,6 @@
 // The shooting range sensitivity test.
-#ifndef SD_RANGE_RANGE_HPP
-#define SD_RANGE_RANGE_HPP
+#ifndef BB_RANGE_RANGE_HPP
+#define BB_RANGE_RANGE_HPP
 
 #include "../core/types.hpp"
 

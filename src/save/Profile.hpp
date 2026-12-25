@@ -1,6 +1,6 @@
 // Your save file: coins, skins, settings, and the data the sensitivity coach collects.
-#ifndef SD_SAVE_PROFILE_HPP
-#define SD_SAVE_PROFILE_HPP
+#ifndef BB_SAVE_PROFILE_HPP
+#define BB_SAVE_PROFILE_HPP
 
 #include "../core/types.hpp"
 #include "../skins/Skins.hpp"
@@ -9,6 +9,8 @@ struct Profile {
     int coins = 300;
     std::vector<Skin> inv;
     int equipped[2] = {-1, -1};
+    std::vector<Charm> charms;
+    int defaultCharm = -1;   // the charm on the default rifle (no skin), an index into charms
     float sens = 0.0025f;
     float deadzone = 0.15f;  // controller sticks: movement smaller than this is ignored (stick drift)
     int difficulty = 3;  // 0 easy, 1 normal, 2 hard, 3 adaptive
@@ -28,5 +30,12 @@ void        SaveProfile();
 void        LoadProfile();
 bool        CoachResult(float& rec);
 const Skin* EquippedSkin(int weapon);
+
+// Charms. Each charm hangs on at most one rifle: a sniper skin, or the default rifle (skin -1).
+const Charm* EquippedCharm();                   // the charm on the rifle you're using, or nullptr
+int          CharmHolder(int charm);            // which rifle has it: a skin index, -1 for the default rifle, -2 for none
+void         AttachCharm(int charm, int skin);  // charm -1 takes the rifle's charm off; moves a charm that was on another rifle
+void         RemoveSkin(int i);                 // sell or trade: keeps equipped skins and charm links pointing at the right things
+void         RemoveCharm(int i);
 
 #endif

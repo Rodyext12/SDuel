@@ -27,8 +27,8 @@ namespace transport {
 
 // Every lobby we create carries this tag. App 480 is shared by lots of test projects,
 // so the games list only shows lobbies with our tag.
-static const char* GAME_TAG_KEY = "sd_game";
-static const char* GAME_TAG = "sniperduels-2";
+static const char* GAME_TAG_KEY = "bb_game";
+static const char* GAME_TAG = "boltandblade-1";
 static const AppId_t TEST_APP_ID = 480;
 
 static bool steamOk = false;

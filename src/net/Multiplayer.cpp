@@ -5,6 +5,8 @@
 #include "Client.hpp"
 #include "Host.hpp"
 #include "../save/Profile.hpp"
+#include "../world/World.hpp"
+#include "Interp.hpp"
 
 // One player hosts inside their own game (their game runs the rounds and the bots).
 // Everyone else joins their Steam lobby and talks to them through Steam. Each player moves their own character and reports their
@@ -16,7 +18,7 @@ bool NetIsHost() { return net.mode == 1; }
 
 bool NetIsClient() { return net.mode == 2; }
 
-int NetCap() { return net.ffa ? 6 : net.perTeam * 2; }
+int NetCap() { return net.roomFfa ? 6 : net.roomPerTeam * 2; }
 
 std::string ModeName(int perTeam, bool ffa) { return ffa ? "FREE FOR ALL" : TextFormat("%dV%d", perTeam, perTeam); }
 
@@ -52,6 +54,14 @@ void ApplyLook(Fighter& f, const FState& s) {
     f.weapon = s.weapon; f.scopeT = s.scopeT; f.swingT = s.swingT; f.recoilT = s.recoilT; f.walkPhase = s.walkPhase;
 }
 
+int PadAt(Vector3 pos) {
+    for (size_t i = 0; i < pads.size(); i++)
+        if (Vector2Distance({pos.x, pos.z}, {pads[i].pos.x, pads[i].pos.z}) < 1.15f && pos.y < 0.5f) return (int)i;
+    return -1;
+}
+
+int PadCap(int pad) { return pads[pad].ffa ? 6 : pads[pad].perTeam * 2; }
+
 void NetLeave() {
     transport::Close();
     const std::vector<transport::Found> keep = net.games;
@@ -85,6 +95,8 @@ void NetUpdate(float dt) {
         return;
     }
     net.clock += dt;
+    if (!net.inMatch)
+        for (auto& m : net.members) if (m.inLobby) TrailStep(m.avatar, dt);
     for (auto& e : evs) {
         if (net.mode == 1) NetHostHandle(e);
         else if (net.mode == 2) NetClientHandle(e);
@@ -101,12 +113,13 @@ void NetUpdate(float dt) {
         net.infoT -= dt;
         if (st == transport::HOST_READY && net.infoT <= 0) {
             net.infoT = 1.f;
-            const transport::LobbyInfo info{PlayerName(), ModeName(net.perTeam, net.ffa), (int)net.members.size(), NetCap(), net.inMatch,
-                                            GAME_VERSION, SD_BUILD_ID};
+            const transport::LobbyInfo info{PlayerName(), ModeName(net.roomPerTeam, net.roomFfa), (int)net.members.size(), NetCap(), net.inMatch,
+                                            GAME_VERSION, BB_BUILD_ID};
             transport::SetLobbyInfo(info, !net.inMatch && (int)net.members.size() < NetCap());
         }
         net.sendT += dt;
         if (net.inMatch && net.sendT >= 1.f / 30.f) { net.sendT = 0; NetHostSnapshot(); }
+        if (!net.inMatch) NetHostLobby(dt);  // everyone's positions, and the pad countdown
     } else if (net.mode == 2) {
         net.connectT += dt;
         if (!net.inRoom && net.connectT > 15.f) {
@@ -123,9 +136,18 @@ void NetUpdate(float dt) {
                 w.u8(NET_VERSION);
                 w.str(PlayerName());
                 w.str(GAME_VERSION);  // checked by the host: both players need the same version
-                w.str(SD_BUILD_ID);
+                w.str(BB_BUILD_ID);
                 transport::Send(0, w.b, true);
             }
+        }
+        // In the lobby: tell the host where I am, so everyone sees me walking around.
+        net.lobbySendT += dt;
+        if (net.inRoom && !net.inMatch && game.screen == SCR_LOBBY && !game.f.empty() && net.lobbySendT >= 1.f / 15.f) {
+            net.lobbySendT = 0;
+            Wr w(C_LOBBY);
+            w.f32(net.clock);
+            PackFighter(w, game.f[0]);
+            transport::Send(0, w.b, false);
         }
         net.sendT += dt;
         if (net.inMatch && net.sendT >= 1.f / 30.f) {

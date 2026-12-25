@@ -1,6 +1,6 @@
 // Small math and color helpers used everywhere.
-#ifndef SD_CORE_UTILS_HPP
-#define SD_CORE_UTILS_HPP
+#ifndef BB_CORE_UTILS_HPP
+#define BB_CORE_UTILS_HPP
 
 #include "types.hpp"
 

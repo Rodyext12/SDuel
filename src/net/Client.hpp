@@ -1,6 +1,6 @@
 // Playing on someone else's server.
-#ifndef SD_NET_CLIENT_HPP
-#define SD_NET_CLIENT_HPP
+#ifndef BB_NET_CLIENT_HPP
+#define BB_NET_CLIENT_HPP
 
 #include "../core/types.hpp"
 #include "net_transport.hpp"

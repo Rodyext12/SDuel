@@ -1,14 +1,15 @@
 // Shared multiplayer pieces: message format, the games list, and the per-frame network update.
-#ifndef SD_NET_MULTIPLAYER_HPP
-#define SD_NET_MULTIPLAYER_HPP
+#ifndef BB_NET_MULTIPLAYER_HPP
+#define BB_NET_MULTIPLAYER_HPP
 
 #include "../core/types.hpp"
 #include "../game/Fighter.hpp"
 #include "net_transport.hpp"
 
-enum MsgType : uint8_t { C_HELLO = 1, C_STATE, C_HIT, C_SHOT, S_ROOM, S_REJECT, S_START, S_SNAP, S_FEED, S_TRACER, S_TOROOM };
+enum MsgType : uint8_t { C_HELLO = 1, C_STATE, C_HIT, C_SHOT, S_ROOM, S_REJECT, S_START, S_SNAP, S_FEED, S_TRACER, S_TOROOM,
+                         C_LOBBY, S_LOBBY };  // walking around the lobby together
 
-static const int NET_VERSION = 5;  // the message format. The full version check (game version + build) is in core/Version.hpp
+static const int NET_VERSION = 6;  // the message format. The full version check (game version + build) is in core/Version.hpp
 
 struct Wr {
     std::vector<uint8_t> b;
@@ -34,15 +35,28 @@ struct Rd {
     std::string str() { int n = u8(); std::string s; for (int k = 0; k < n; k++) s += (char)u8(); return s; }
 };
 
-struct NetMember { int peer = 0; std::string name; int fighter = -1; float lastShot = -10, lastKnife = -10; };
+struct NetMember {
+    int peer = 0;
+    std::string name;
+    int fighter = -1;
+    float lastShot = -10, lastKnife = -10;
+    Fighter avatar;           // where they are in the lobby (drawn smoothly from network updates)
+    bool inLobby = false;     // walking around the lobby right now (not in the range, not still loading)
+    float lobbySeen = -100;   // host: when we last heard where they are
+};
 
 struct NetState {
     int mode = 0;  // 0 offline, 1 hosting, 2 joined someone
     bool connected = false, inRoom = false, inMatch = false;
     float connectT = 0, sendT = 0, listT = 0, infoT = 0, helloT = 0;
     std::vector<NetMember> members;  // host: everyone, you first. client: names, host first
-    int perTeam = 1;
+    int perTeam = 1;                 // the mode being played (or about to be)
     bool ffa = false, bots = true, friendsOnly = false;
+    int roomPerTeam = 1;             // the mode picked when the game was created: it sets how many can join
+    bool roomFfa = false;
+    int myIndex = 0;                 // client: my place in members
+    int padIndex = -1;               // the pad everyone is standing on (counting down to a match), or -1
+    float padT = 0, lobbySendT = 0;
     int myFighter = 0;               // client: index of my fighter on the host
     uint32_t spawnId = 0, lastSpawnId = 0;
     float clock = 0;
@@ -67,5 +81,7 @@ FState      ReadFighter(Rd& r);
 void        ApplyLook(Fighter& f, const FState& s);
 void        NetLeave();
 void        NetUpdate(float dt);
+int         PadAt(Vector3 pos);   // which lobby pad a position is on, or -1
+int         PadCap(int pad);      // how many players fit that pad's mode
 
 #endif

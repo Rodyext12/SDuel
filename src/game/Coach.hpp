@@ -1,6 +1,6 @@
 // The sensitivity coach that watches your flicks during real matches.
-#ifndef SD_GAME_COACH_HPP
-#define SD_GAME_COACH_HPP
+#ifndef BB_GAME_COACH_HPP
+#define BB_GAME_COACH_HPP
 
 #include "../core/types.hpp"
 #include "Fighter.hpp"

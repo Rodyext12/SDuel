@@ -8,23 +8,30 @@
 #include "Multiplayer.hpp"
 #include "../world/World.hpp"
 
+// The room: mode, who's in it, and (sent to each player separately) which one of them they are.
 static void NetHostRoomBroadcast() {
-    Wr w(S_ROOM);
-    w.u8(net.perTeam); w.u8(net.ffa); w.u8(net.bots); w.u8(NetCap()); w.u8((int)net.members.size());
-    for (auto& m : net.members) w.str(m.name);
-    SendAll(w, true);
+    for (size_t k = 1; k < net.members.size(); k++) {
+        Wr w(S_ROOM);
+        w.u8(net.roomPerTeam); w.u8(net.roomFfa); w.u8(net.bots); w.u8(NetCap()); w.u8((int)net.members.size());
+        for (auto& m : net.members) w.str(m.name);
+        w.u8((int)k);
+        transport::Send(net.members[k].peer, w.b, true);
+    }
 }
 
 void NetHost(int perTeam, bool ffa, bool bots, bool friendsOnly) {
     NetLeave();
     if (!transport::Available()) { net.status = "Steam isn't running. Open Steam, then restart the game to play online."; return; }
     net.mode = 1;
-    net.perTeam = perTeam; net.ffa = ffa; net.bots = bots; net.friendsOnly = friendsOnly;
+    net.perTeam = net.roomPerTeam = perTeam; net.ffa = net.roomFfa = ffa; net.bots = bots; net.friendsOnly = friendsOnly;
     if (!transport::Host(NetCap(), friendsOnly)) { NetLeave(); net.status = "Couldn't create the game on Steam."; return; }
     net.inRoom = true;
-    net.members = {{0, PlayerName(), -1}};
-    game.menu = MENU_ROOM;
-    EnableCursor();
+    NetMember me;
+    me.name = PlayerName();
+    net.members = {me};
+    // Straight into the lobby: friends who join show up walking around with you.
+    GoToLobby();
+    Toast("Your lobby is open. Press R to invite friends");
 }
 
 void NetOnSpawnRound() {
@@ -33,7 +40,14 @@ void NetOnSpawnRound() {
     for (auto& f : game.f) TrailClear(f);  // everyone starts the round from their spawn point
 }
 
+void NetHostStartMatchMode(int perTeam, bool ffa) {
+    net.perTeam = perTeam;
+    net.ffa = ffa;
+    NetHostStartMatch();
+}
+
 void NetHostStartMatch() {
+    net.padIndex = -1;
     const int H = (int)net.members.size();
     std::vector<Fighter> list;
     std::vector<int> names(24);
@@ -78,11 +92,50 @@ void NetHostBackToRoom() {
     const Wr w(S_TOROOM);
     SendAll(w, true);
     net.inMatch = false;
-    for (auto& m : net.members) m.fighter = -1;
-    GoToLobby();
-    game.menu = MENU_ROOM;
-    EnableCursor();
+    net.perTeam = net.roomPerTeam;
+    net.ffa = net.roomFfa;
+    for (auto& m : net.members) { m.fighter = -1; m.inLobby = false; TrailClear(m.avatar); }
+    GoToLobby();  // everyone walks around the lobby again
     NetHostRoomBroadcast();
+}
+
+// --- The lobby: everyone sees everyone walking around, and standing on a pad together starts that mode ---
+void NetHostLobby(float dt) {
+    // Who's on which pad. A match starts when everyone in the room stands on the same (match) pad.
+    int common = -2;
+    bool everyone = true;
+    for (size_t k = 0; k < net.members.size(); k++) {
+        const NetMember& m = net.members[k];
+        const bool here = k == 0 ? (game.screen == SCR_LOBBY && !game.f.empty()) : (m.inLobby && net.clock - m.lobbySeen < 1.f);
+        const int pad = here ? PadAt(k == 0 ? game.f[0].pos : m.avatar.pos) : -1;
+        if (pad < 0 || pads[pad].perTeam == 0) { everyone = false; break; }  // not on a pad, or on the range pad
+        if (common == -2) common = pad;
+        else if (common != pad) { everyone = false; break; }
+    }
+    const int H = (int)net.members.size();
+    const bool fits = everyone && common >= 0 && H <= PadCap(common) && (net.bots || H >= 2);
+    if (fits && game.menu == MENU_NONE) {
+        if (net.padIndex != common) { net.padIndex = common; net.padT = 3.f; }
+        net.padT -= dt;
+        if (net.padT <= 0) { NetHostStartMatchMode(pads[common].perTeam, pads[common].ffa); return; }
+    } else {
+        net.padIndex = -1;
+    }
+
+    net.lobbySendT += dt;
+    if (net.lobbySendT < 1.f / 15.f) return;
+    net.lobbySendT = 0;
+    Wr w(S_LOBBY);
+    w.f32(net.clock);
+    w.u8(net.padIndex + 1); w.f32(net.padT);
+    w.u8(H);
+    for (int k = 0; k < H; k++) {
+        const NetMember& m = net.members[k];
+        const bool here = k == 0 ? (game.screen == SCR_LOBBY && !game.f.empty()) : (m.inLobby && net.clock - m.lobbySeen < 1.f);
+        w.u8(here);
+        if (here) PackFighter(w, k == 0 ? game.f[0] : m.avatar);
+    }
+    SendAll(w, false);
 }
 
 void NetHostSnapshot() {
@@ -151,9 +204,28 @@ void NetHostHandle(const transport::Event& e) {
                 transport::Kick(e.peer);
                 return;
             }
-            net.members.push_back({e.peer, name, -1});
-            Toast(name + " joined");
+            NetMember nm;
+            nm.peer = e.peer;
+            nm.name = name;
+            net.members.push_back(nm);
+            Toast(name + " joined your lobby");
             NetHostRoomBroadcast();
+        } break;
+        case C_LOBBY: {   // where they are in the lobby
+            if (mi < 0 || net.inMatch) break;
+            const float sentT = r.f32();
+            const FState s = ReadFighter(r);
+            if (!r.ok) break;
+            NetMember& m = net.members[mi];
+            const Vector3 p = {Clamp(s.pos.x, -LOBBY_R, LOBBY_R), Clamp(s.pos.y, 0.f, 6.f), Clamp(s.pos.z, -LOBBY_R, LOBBY_R)};
+            if (!m.inLobby || Vector3Distance(TrailNewest(m.avatar), p) > 4.f) TrailSnap(m.avatar, sentT, p, s.yaw, s.pitch);
+            else TrailAdd(m.avatar, sentT, p, s.yaw, Clamp(s.pitch, -1.5f, 1.5f));
+            ApplyLook(m.avatar, s);
+            m.avatar.alive = true;
+            m.avatar.name = m.name;
+            m.avatar.team = mi;
+            m.inLobby = true;
+            m.lobbySeen = net.clock;
         } break;
         case C_STATE: {
             if (mi < 0 || !net.inMatch) break;
@@ -164,7 +236,7 @@ void NetHostHandle(const transport::Event& e) {
             if (!r.ok || sid != net.spawnId || fi < 0 || fi >= (int)game.f.size()) break;
             Fighter& f = game.f[fi];
             if (!f.alive || f.remote < 0) break;
-            Vector3 np = {Clamp(s.pos.x, -ARENA_X, ARENA_X), Clamp(s.pos.y, 0.f, 10.f), Clamp(s.pos.z, -ARENA_Z, ARENA_Z)};
+            Vector3 np = {Clamp(s.pos.x, -arenaX, arenaX), Clamp(s.pos.y, 0.f, 10.f), Clamp(s.pos.z, -arenaZ, arenaZ)};
             const Vector3 prev = TrailNewest(f);
             if (game.phase == PH_FREEZE) np = {f.pos.x, np.y, f.pos.z};    // no moving before the round starts
             if (Vector3Distance(np, prev) > 3.f && game.phase != PH_FREEZE) break;  // impossible jump: ignore it

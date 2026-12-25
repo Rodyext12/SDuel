@@ -9,8 +9,8 @@
 // Security:
 //  - Steam encrypts and authenticates every packet, and every player is a real signed-in Steam account.
 //  - The host only accepts packets from accounts that are in its lobby; anything else is dropped.
-#ifndef SD_NET_NET_TRANSPORT_HPP
-#define SD_NET_NET_TRANSPORT_HPP
+#ifndef BB_NET_NET_TRANSPORT_HPP
+#define BB_NET_NET_TRANSPORT_HPP
 
 #include <cstdint>
 #include <string>

@@ -4,8 +4,8 @@
 // we keep the last few positions with the sender's timestamp and draw the player INTERP_DELAY seconds in
 // the past, blending between the two positions around that moment. If packets stop for a moment, the
 // player keeps moving in the same direction for a short while instead of freezing.
-#ifndef SD_NET_INTERP_HPP
-#define SD_NET_INTERP_HPP
+#ifndef BB_NET_INTERP_HPP
+#define BB_NET_INTERP_HPP
 
 #include "../game/Fighter.hpp"
 
