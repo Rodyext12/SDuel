@@ -78,6 +78,7 @@ add_executable(BoltAndBlade
   src/game/Combat.cpp
   src/game/Fighter.cpp
   src/game/Game.cpp
+  src/game/KillCam.cpp
   src/game/PlayerInput.cpp
   src/game/Rounds.cpp
   src/lobby/Lobby.cpp

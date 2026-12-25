@@ -10,6 +10,9 @@ enum Screen { SCR_LOBBY, SCR_MATCH, SCR_RANGE };
 
 enum Phase { PH_FREEZE, PH_LIVE, PH_ROUND_END, PH_MATCH_END };
 
+static const float DEATH_CAM_TIME = 0.8f;   // the camera pulling back from your body, before the kill cam
+static const float ROUND_END_TIME = 3.5f;       // the break between rounds...
+static const float ROUND_END_KILL_TIME = 6.3f;  // ...and when the round ended on a kill (time for the kill cam)
 static const int CHARM_PICK_CLOSED = -3;   // game.charmPick when the charm picker isn't open
 static const int CASE_CHARM = 2;           // game.caseWeapon for the charm case (0 and 1 are the weapons)
 static const int INV_NONE = -100;          // game.invSel when nothing is selected (-1 is the default rifle or knife)
@@ -75,6 +78,7 @@ struct Game {
     int                      roundKills =  0;
     float                    skillDelta =  0;
     int                      reasonCode =  0;
+    float                    roundEndTotal = ROUND_END_TIME;   // how long this round's break is (for the banner timing)
     int                      killerId   = -1;
     // Which lobby pad we are standing on, and how long until the match starts
     int                      padIndex   = -1;

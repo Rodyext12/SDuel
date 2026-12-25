@@ -82,8 +82,10 @@ static void DrawFlatDisc(Vector3 c, float r, Color col) {
 
 // The charm on your rifle (if you've put one on): a short chain from the sling loop, then the charm's model,
 // swinging with the gun.
+static bool showCharm = true;   // off when drawing someone else's gun
+
 static void DrawCharm(Vector3 a) {
-    const Charm* charm = EquippedCharm();
+    const Charm* charm = showCharm ? EquippedCharm() : nullptr;
     if (!charm) return;
     const Vector3 d = Vector3Normalize({sinf(view.charmAng.x), -1.f, sinf(view.charmAng.y)});
     DrawSphere(a, 0.0065f, {150, 154, 162, 255});   // the eyelet it hangs from
@@ -121,21 +123,23 @@ static void DrawKnifeBlocks(const Skin* skin) {
 }
 
 // First-person weapon with arms, drawn with its own camera after clearing depth.
-void DrawViewModel(const Fighter& character) {
+void DrawViewModel(const Fighter& character, bool yours) {
     rlDrawRenderBatchActive();
     glClear(0x00000100);  // GL_DEPTH_BUFFER_BIT
     const Camera3D vc{{0, 0, 0}, {0, 0, -1}, {0, 1, 0}, 55, CAMERA_PERSPECTIVE};
     rlSetClipPlanes(0.01, 100.0);   // the gun sits right in front of the camera
     BeginMode3D(vc);
-    const Skin* skin = EquippedSkin(character.weapon);
+    const Skin* skin = yours ? EquippedSkin(character.weapon) : nullptr;
+    showCharm = yours;
+    const float inspectT = yours ? view.inspectT : 0.f;   // only your own gun does the inspect animation
     const float horiz = sqrtf(character.vel.x * character.vel.x + character.vel.z * character.vel.z);
     const float walk = (character.grounded && !character.sliding) ? Clamp(horiz / MOVE_SPEED, 0, 1) : 0.f;
     const float bobX = sinf(view.bobPhase) * 0.014f * walk;
     const float bobY = -fabsf(cosf(view.bobPhase)) * 0.016f * walk;
     const float equip = 1.f - Smooth(character.swapT / 0.35f);
     const float ads = character.weapon == W_SNIPER ? Smooth(character.scopeT) : 0.f;
-    const float it = view.inspectT > 0 ? 1.f - view.inspectT / 2.2f : 0.f;
-    const float ins = view.inspectT > 0 ? Smooth(it / 0.15f) * (1.f - Smooth((it - 0.85f) / 0.15f)) : 0.f;
+    const float it = inspectT > 0 ? 1.f - inspectT / 2.2f : 0.f;
+    const float ins = inspectT > 0 ? Smooth(it / 0.15f) * (1.f - Smooth((it - 0.85f) / 0.15f)) : 0.f;
     const float idle = sinf((float)GetTime() * 1.6f) * 0.004f;
 
     Vector3 pos = Vector3Lerp({0.27f, -0.27f, -0.02f}, {0.f, -0.085f, 0.1f}, ads);
@@ -235,7 +239,7 @@ void DrawViewModel(const Fighter& character) {
         // side showing, like the Roblox game that inspired this one) blended toward the inspect pose (blade sideways in front of you).
         Vector3 kp = Vector3Lerp({-0.08f, 0.12f, -0.38f}, {-0.16f, 0.15f, -0.52f}, ins);  // both relative to the hip position
         float rx = Lerp(25.f, 8.f, ins), ry = Lerp(30.f, 80.f, ins), rz = Lerp(-10.f, 6.f, ins), roll = Lerp(-55.f, -8.f, ins);
-        if (view.inspectT > 0) {
+        if (inspectT > 0) {
             const float flip = Smooth((it - 0.42f) / 0.2f);       // turn the blade over to show the other side
             roll += 180.f * flip;
             kp.y += sinf(flip * PI) * 0.05f;                // small toss while flipping

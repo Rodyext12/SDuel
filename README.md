@@ -77,6 +77,15 @@ only want to play don't need the SDK: a ready-built copy of the game (the progra
 - **Knife**: light slash (34 dmg), heavy stab (65 dmg), and an instant-kill backstab. You move 15% faster with the knife out.
 - **Rounds**: the first team (or player in FFA) to win 6 rounds takes the match. Each round has a
   3 s freeze, a 1:40 clock, and spectating after you die.
+- **Kill cam**: when you're taken out, the game replays the last couple of seconds through the eyes of whoever
+  got you (through their scope if they were scoped), slows down for the shot, and shows who it was, the weapon,
+  the distance and whether it was a headshot. Click, Space or A skips it. **Your own kills** get replayed too:
+  when a round ends and you're still standing, the break plays your latest kill of that round from your own
+  eyes ("YOUR KILL"), with your skin and charm on the gun. Every copy of the game records the
+  last 6 seconds of what it shows, so it works online too without sending anything extra. When a round ends on
+  a kill, the break before the next round is longer (6.3 s instead of 3.5 s) so the kill cam fits; offline it's
+  cut short again once the kill cam ends or you skip it. The killer's gun shows without a skin, since other
+  players' skins aren't sent over the network.
 - **Skin economy**: +10 coins per kill, +5 per round won, +100 for a match win (+30 for a loss).
   Open Sniper or Knife cases for 150 coins, or the Charm case for 100 (see Charms below). Each skin rolls a rarity (Common 70%, Rare 22%,
   Epic 7%, Legendary 1%), a pattern seed from 0 to 999 that changes how the paint is laid out,
@@ -160,7 +169,7 @@ Each topic has its own folder under `src/`, with a `.hpp` (what other files can 
 | `skins/` | Skin and charm catalogs, loading the Blender-made skin images (wear, pattern variants), case rolls, trade codes |
 | `save/` | `Profile`: the save file and settings |
 | `world/` | Blender map loader (`Maps.cpp`), bot navigation grid and paths (`Nav.cpp`), map textures, themes, arena and lobby layouts |
-| `game/` | `Fighter` (movement), `Game` (match state), `Combat`, `Bots`, `PlayerInput`, `Coach` (sensitivity coach), `Rounds` |
+| `game/` | `Fighter` (movement), `Game` (match state), `Combat`, `Bots`, `PlayerInput`, `Coach` (sensitivity coach), `Rounds`, `KillCam` |
 | `render/` | `Scene`, `Characters` (player models), `ViewModel` (first-person gun and knife), `WeaponModels` (loads and draws the Blender rifle and knife) |
 | `ui/` | `Widgets` (buttons, text boxes), `Menus` (Tab menu), `Hud`, `MultiplayerMenu` |
 | `range/` | The shooting range sensitivity test |

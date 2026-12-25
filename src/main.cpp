@@ -8,6 +8,7 @@
 #include "core/Utils.hpp"
 #include "game/Fighter.hpp"
 #include "game/Game.hpp"
+#include "game/KillCam.hpp"
 #include "game/Rounds.hpp"
 #include "lobby/Lobby.hpp"
 #include "net/Multiplayer.hpp"
@@ -65,14 +66,21 @@ int main() {
         if (game.screen == SCR_LOBBY) UpdateLobby(dt);
         else if (game.screen == SCR_RANGE) UpdateRange(dt);
         else UpdateMatch(dt);
+        if (game.screen == SCR_MATCH) KillCamTick(dt);   // records the match, and plays the kill cam
 
-        // Camera: first person, death cam, or spectating
+        // Camera: first person, death cam, kill cam, or spectating
         const bool firstPerson = game.screen == SCR_LOBBY || game.f[0].alive;
+        // The kill cam (your death, or your own kill at the end of a round) swaps the recorded players in
+        // while the scene is drawn, and back before the HUD.
+        const bool killCam = game.screen == SCR_MATCH && KillCamActive();
+        if (killCam) KillCamApply();
         Camera3D cam{};
         cam.up = {0, 1, 0};
         cam.projection = CAMERA_PERSPECTIVE;
         cam.fovy = 75.f;
-        if (firstPerson) {
+        if (killCam) {
+            cam = KillCamCamera(75.f);   // through the eyes of whoever got the kill
+        } else if (firstPerson) {
             const Fighter& me = game.f[0];
             const Vector3 fwd = Forward(me.yaw, me.pitch + (game.screen != SCR_LOBBY ? view.punch : 0.f));
             cam.position = EyePos(me);
@@ -90,7 +98,7 @@ int main() {
             Vector3 toK = Vector3Subtract(k.pos, me.pos);
             toK.y = 0;
             toK = Vector3Length(toK) > 0.01f ? Vector3Normalize(toK) : FlatForward(me.yaw);
-            const float t = 1.f - game.deathCamT / 2.2f;
+            const float t = 1.f - game.deathCamT / DEATH_CAM_TIME;
             cam.position = Vector3Add(me.pos, Vector3Add(Vector3Scale(toK, -2.5f - t), {0, 2.2f + t, 0}));
             cam.target = Vector3Lerp(Vector3Add(me.pos, {0, 0.5f, 0}), EyePos(k), Smooth(t * 1.5f));
         } else {
@@ -111,7 +119,8 @@ int main() {
             }
         }
         float scopeA = 0.f;
-        if (firstPerson && game.screen != SCR_LOBBY && game.f[0].weapon == W_SNIPER) scopeA = Smooth((game.f[0].scopeT - 0.55f) / 0.35f);
+        if (killCam) scopeA = KillCamScope();   // the scope of whoever got the kill
+        else if (firstPerson && game.screen != SCR_LOBBY && game.f[0].weapon == W_SNIPER) scopeA = Smooth((game.f[0].scopeT - 0.55f) / 0.35f);
         if (scopeA > 0.f) {
             if (scopeRT.id == 0 || scopeRT.texture.width != sw || scopeRT.texture.height != sh) {
                 if (scopeRT.id) UnloadRenderTexture(scopeRT);
@@ -122,7 +131,7 @@ int main() {
             BeginTextureMode(scopeRT);
             ClearBackground(skyBottom);
             DrawRectangleGradientV(0, 0, sw, sh, skyTop, skyBottom);
-            DrawScene(zc, true);
+            DrawScene(zc, killCam ? KillCamKiller() : 0);
             EndTextureMode();
         }
 
@@ -145,7 +154,7 @@ int main() {
                 else if (game.menu == MENU_HUB_MP) MenuMultiplayer(sw, sh);
             }
         } else {
-            DrawScene(cam, firstPerson);
+            DrawScene(cam, killCam ? KillCamKiller() : firstPerson ? 0 : -1);
             // Name tags over your teammates
             for (size_t i = 1; i < game.f.size(); i++) {
                 const Fighter& o = game.f[i];
@@ -155,15 +164,20 @@ int main() {
                 const Vector2 s = GetWorldToScreen(hp, cam);
                 TextC(o.name.c_str(), s.x, s.y, 14, Shade(TeamColor(o.team), 1.35f));
             }
-            if (firstPerson) {
+            if (killCam) {   // the killer's gun: yours with your skin, or someone else's without (skins aren't sent online)
+                const Fighter& k = KillCamKillerState();
+                if (k.weapon != W_SNIPER || k.scopeT < 0.85f) DrawViewModel(k, KillCamYours());
+                if (scopeA > 0.f) DrawScopeOverlay(sw, sh, scopeA);
+            } else if (firstPerson) {
                 if (game.f[0].weapon != W_SNIPER || game.f[0].scopeT < 0.85f) DrawViewModel(game.f[0]);
                 if (scopeA > 0.f) DrawScopeOverlay(sw, sh, scopeA);
             }
+            if (killCam) KillCamRestore();   // live players back before the HUD
             if (game.screen == SCR_RANGE) {
                 DrawRangeMarker(cam);
                 DrawRangeHUD(sw, sh, scopeA);
             } else {
-                DrawMatchHUD(sw, sh, scopeA);
+                DrawMatchHUD(sw, sh, killCam ? 0.f : scopeA);
             }
         }
         if (game.toastT > 0) {

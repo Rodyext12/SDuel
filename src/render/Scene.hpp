@@ -8,6 +8,6 @@
 static const double WORLD_NEAR = 0.08, WORLD_FAR = 1000.0;
 
 void DrawWorld();
-void DrawScene(const Camera3D& cam, bool skipLocal);
+void DrawScene(const Camera3D& cam, int hide = -1);   // hide: a player not to draw (whose eyes we see through)
 
 #endif

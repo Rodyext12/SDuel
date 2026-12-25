@@ -4,6 +4,7 @@
 #include "../game/Combat.hpp"
 #include "../game/Fighter.hpp"
 #include "../game/Game.hpp"
+#include "../game/KillCam.hpp"
 #include "Interp.hpp"
 #include "Multiplayer.hpp"
 #include "../world/World.hpp"
@@ -263,6 +264,7 @@ void NetHostHandle(const transport::Event& e) {
             const Vector3 a = r.v3(), b = r.v3();
             if (!r.ok) break;
             game.tracers.push_back({a, b, 0.35f, {255, 120, 90, 255}});
+            KillCamShot(a, b, {255, 120, 90, 255});
             Wr w(S_TRACER); w.v3(a); w.v3(b);
             SendAll(w, false, e.peer);
         } break;

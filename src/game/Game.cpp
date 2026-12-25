@@ -1,4 +1,5 @@
 #include "Game.hpp"
+#include "KillCam.hpp"
 #include "../core/Utils.hpp"
 #include "../net/Host.hpp"
 #include "../render/ViewModel.hpp"
@@ -54,6 +55,7 @@ static void InitCharacter(Fighter& character) {
 }
 
 void SpawnRound() {
+    KillCamReset();
     BuildArena(game.round - 1);   // each round moves on to the next map
     const GameMap* map = CurrentMap() >= 0 ? &GetMap(CurrentMap()) : nullptr;
     std::vector<int> teamCount(game.numTeams, 0);

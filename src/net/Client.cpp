@@ -2,6 +2,7 @@
 #include "../core/Utils.hpp"
 #include "../game/Fighter.hpp"
 #include "../game/Game.hpp"
+#include "../game/KillCam.hpp"
 #include "../game/Rounds.hpp"
 #include "Interp.hpp"
 #include "Multiplayer.hpp"
@@ -33,6 +34,7 @@ static void EnterLobby() {
 
 static void NetClientRoundReset() {
     BuildArena(game.round - 1);
+    KillCamReset();
     for (auto& character : game.f) {
         character.vel        = {0, 0, 0};
         character.hp         = 100;
@@ -127,6 +129,7 @@ static void NetClientSnapshot(Rd& r) {
         const int old = game.phase;
         game.phase = (Phase)phase;
         if (old == PH_FREEZE && phase == PH_LIVE) game.bannerT = 2.2f;
+        if (phase == PH_ROUND_END) game.roundEndTotal = std::max(phaseT, 0.1f);   // the host chose how long the break is
         if (phase == PH_ROUND_END || phase == PH_MATCH_END) {
             game.roundReason = ReasonText(rw, reason);
             if (rw >= 0 && rw == game.f[0].team) game.coinsEarned += 5;
@@ -158,8 +161,12 @@ static void NetClientFeed(Rd& r) {
     }
     vic.deaths++;
     a.kills++;
-    if (lv == 0) { game.deathCamT = 2.2f; game.killerId = lk; game.damageFlash = 0.5f; }
+    if (lv == 0) {
+        game.deathCamT = DEATH_CAM_TIME; game.killerId = lk; game.damageFlash = 0.5f;
+        KillCamOnDeath(lk, weapon ? W_KNIFE : W_SNIPER, head);
+    }
     if (lk == 0) {
+        KillCamOnKill(lv, weapon ? W_KNIFE : W_SNIPER, head);
         game.killPopT = 2.2f; game.killPopName = vic.name; game.killPopHead = head;
         game.coinsEarned += 10; game.roundKills++;
         game.hitMarkerT = 0.25f; game.hitWasKill = true;
@@ -260,7 +267,7 @@ void NetClientHandle(const transport::Event& e) {
         case S_START: NetClientStart(r); break;
         case S_SNAP: if (net.inMatch) NetClientSnapshot(r); break;
         case S_FEED: if (net.inMatch) NetClientFeed(r); break;
-        case S_TRACER: if (net.inMatch) { Vector3 a = r.v3(), b = r.v3(); if (r.ok) game.tracers.push_back({a, b, 0.35f, {255, 120, 90, 255}}); } break;
+        case S_TRACER: if (net.inMatch) { Vector3 a = r.v3(), b = r.v3(); if (r.ok) { game.tracers.push_back({a, b, 0.35f, {255, 120, 90, 255}}); KillCamShot(a, b, {255, 120, 90, 255}); } } break;
         case S_TOROOM:   // the match is over: back to the lobby with everyone
             net.inMatch = false;
             for (auto& m : net.members) { m.inLobby = false; TrailClear(m.avatar); }

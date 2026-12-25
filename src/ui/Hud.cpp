@@ -7,6 +7,7 @@
 #include "../save/Profile.hpp"
 #include "../skins/Skins.hpp"
 #include "Menus.hpp"
+#include "../game/KillCam.hpp"
 #include "Widgets.hpp"
 
 RenderTexture2D scopeRT{};
@@ -55,6 +56,32 @@ static void DrawWipe(int sw, int sh, float t) {
     const int w = (int)(sw / 2.f * t) + 1;
     DrawRectangle(0, 0, w, sh, {14, 16, 20, 255});
     DrawRectangle(sw - w, 0, w, sh, {14, 16, 20, 255});
+}
+
+// The kill cam: a tag up top, who got you and how at the bottom, and how far through the replay it is.
+static void DrawKillCamOverlay(int sw, int sh, Color enemy) {
+    const KillCamInfo& k = KillCamDetails();
+    if (k.killer < 0 || k.killer >= (int)game.f.size() || k.victim < 0 || k.victim >= (int)game.f.size()) return;
+    const bool yours = KillCamYours();   // replaying your kill rather than your death
+    const float cx = sw / 2.f;
+    // A dark band along the bottom, like a film strip
+    DrawRectangleGradientV(0, sh - 190, sw, 190, Fade(BLACK, 0.f), Fade(BLACK, 0.75f));
+    // KILL CAM, with a blinking "recording" dot
+    DrawRectangleRounded({24, 34, yours ? 168.f : 150.f, 34}, 0.3f, 6, Fade(BLACK, 0.6f));
+    if (fmodf((float)GetTime(), 1.f) < 0.6f) DrawCircle(44, 51, 7, {235, 60, 50, 255});
+    DrawText(yours ? "YOUR KILL" : "KILL CAM", 60, 42, 20, WHITE);
+    if (KillCamSlowMo()) DrawText("SLOW MOTION", 24, 76, 14, {255, 210, 90, 255});
+    // Who got you, and how
+    const Fighter& killer = game.f[k.killer];
+    if (yours) TextC(TextFormat("YOU TOOK OUT %s", game.f[k.victim].name.c_str()), cx, sh - 150.f, 28, enemy);
+    else TextC(TextFormat("TAKEN OUT BY %s", killer.name.c_str()), cx, sh - 150.f, 28, enemy);
+    const char* how = TextFormat("%s   |   %.0f M%s", k.weapon == W_SNIPER ? "SNIPER" : "KNIFE", k.distance, k.head ? "   |   HEADSHOT" : "");
+    TextC(how, cx, sh - 112.f, 16, k.head ? Color{255, 210, 90, 255} : Color{220, 224, 232, 255});
+    // Progress through the replay, and how to skip it
+    const float w = 360;
+    DrawRectangleRounded({cx - w / 2, sh - 82.f, w, 6}, 1.f, 4, Fade(WHITE, 0.18f));
+    DrawRectangleRounded({cx - w / 2, sh - 82.f, w * KillCamProgress(), 6}, 1.f, 4, enemy);
+    TextC(UiPadMode() ? "A TO SKIP" : "CLICK OR SPACE TO SKIP", cx, sh - 66.f, 12, Fade(WHITE, 0.7f));
 }
 
 void DrawMatchHUD(int sw, int sh, float scopeA) {
@@ -116,7 +143,7 @@ void DrawMatchHUD(int sw, int sh, float scopeA) {
     }
 
     // "ELIMINATED" when you get a kill
-    if (game.killPopT > 0) {
+    if (game.killPopT > 0 && !KillCamActive()) {   // (not over a replay)
         const float t = 2.2f - game.killPopT, a = Clamp(game.killPopT / 0.4f, 0, 1);
         const float sc = 1.f + 0.3f * (1.f - Smooth(t / 0.12f));
         std::string vn = game.killPopName;
@@ -128,7 +155,9 @@ void DrawMatchHUD(int sw, int sh, float scopeA) {
     }
 
     DrawText(TextFormat("%d FPS", GetFPS()), 10, 8, 10, Fade(WHITE, 0.6f));
-    if (me.alive) {
+    if (KillCamActive()) {   // a replay (of your death, or of your kill) takes over from the usual HUD
+        DrawKillCamOverlay(sw, sh, KillCamYours() ? ac : ec);
+    } else if (me.alive) {
         if (scopeA < 0.05f) { DrawCircle((int)cx, (int)cy, 3.2f, Fade(BLACK, 0.4f)); DrawCircle((int)cx, (int)cy, 2.2f, WHITE); }
         if (me.weapon == W_SNIPER && me.ammo <= 2 && me.reloadT <= 0) TextC("PRESS R TO RELOAD", cx, cy + 34, 12, Fade(WHITE, 0.85f));
         // Bottom left: your name and health
@@ -181,8 +210,17 @@ void DrawMatchHUD(int sw, int sh, float scopeA) {
     if (game.damageFlash > 0) DrawRectangle(0, 0, sw, sh, {200, 40, 30, (unsigned char)(game.damageFlash * 150)});
 
     // Round over: a banner across the middle, then the wipe into the next round
-    if (game.phase == PH_ROUND_END) {
-        const float t = 3.5f - game.phaseT, a = Smooth(t / 0.25f);
+    // The round banner slides in when it first shows: at the start of the break, or once the kill cam is over.
+    static bool bannerOn = false;
+    static float bannerFrom = 0;
+    if (game.phase != PH_ROUND_END || KillCamActive()) bannerOn = false;
+    if (game.phase == PH_ROUND_END && KillCamActive()) {
+        // The kill cam is playing: the result goes small at the top for now, the big banner comes after.
+        const bool drawn = game.roundWinner < 0, win = game.roundWinner == ally;
+        TextC(drawn ? "DRAW" : (win ? "ROUND WON" : "ROUND LOST"), cx, 70, 18, drawn ? WHITE : (win ? ac : ec));
+    } else if (game.phase == PH_ROUND_END) {
+        if (!bannerOn) { bannerOn = true; bannerFrom = game.phaseT; }
+        const float t = bannerFrom - game.phaseT, a = Smooth(t / 0.25f);
         const bool drawn = game.roundWinner < 0, win = game.roundWinner == ally;
         const char* word = drawn ? "DRAW" : (win ? "ROUND WON" : "ROUND LOST");
         const Color wc = drawn ? WHITE : (win ? ac : ec);

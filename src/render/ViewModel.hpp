@@ -14,6 +14,6 @@ struct ViewAnim {
 extern ViewAnim view;
 
 void UpdateViewAnim(const Fighter& p, float dt);
-void DrawViewModel(const Fighter& p);
+void DrawViewModel(const Fighter& p, bool yours = true);   // yours = false: someone else's gun (kill cam): no skin or charm
 
 #endif

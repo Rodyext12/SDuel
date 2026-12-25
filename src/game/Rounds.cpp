@@ -2,6 +2,7 @@
 #include "Bots.hpp"
 #include "Coach.hpp"
 #include "Combat.hpp"
+#include "KillCam.hpp"
 #include "Fighter.hpp"
 #include "Game.hpp"
 #include "PlayerInput.hpp"
@@ -30,6 +31,7 @@ static void CheckRoundEnd() {
         if (alive[t] > 0) { teamsAlive++; last = t; }
     }
     int winner = -2;
+    const bool byKill = teamsAlive <= 1;   // the last kill ended it (not the clock)
     if (teamsAlive <= 1) { winner = last; }  // -1 = everyone died
     else if (game.roundClock <= 0) {
         // Out of time: whoever has more people alive takes the round. A tie gives nobody the point.
@@ -82,7 +84,8 @@ static void CheckRoundEnd() {
         EnableCursor();
     } else {
         game.phase = PH_ROUND_END;
-        game.phaseT = 3.5f;
+        game.phaseT = byKill ? ROUND_END_KILL_TIME : ROUND_END_TIME;   // a longer break when there's a kill cam to watch
+        game.roundEndTotal = game.phaseT;
     }
 }
 
@@ -137,12 +140,20 @@ void UpdateMatch(float dt) {
     }
 
     Fighter& me = game.f[0];
+    if (me.alive && KillCamActive() && !paused && !game.inputBlocked &&
+        (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) || IsKeyPressed(KEY_SPACE) || (IsGamepadAvailable(0) && IsGamepadButtonPressed(0, GAMEPAD_BUTTON_RIGHT_FACE_DOWN))))
+        KillCamSkip();   // the replay of your own kill, at the end of a round
     if (me.alive) {
         if (!paused) { PlayerLook(me); CoachUpdate(me, dt); }
         UpdateWeaponTimers(me, dt);
         if (!paused) PlayerCombat(me, frozen || game.phase == PH_ROUND_END);
         PlayerMove(me, dt, frozen || paused);
         UpdateViewAnim(me, dt);
+    } else if (KillCamActive()) {
+        // The kill cam: click, Space or A skips it
+        if (!paused && !game.inputBlocked && (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) || IsKeyPressed(KEY_SPACE) ||
+                                               (IsGamepadAvailable(0) && IsGamepadButtonPressed(0, GAMEPAD_BUTTON_RIGHT_FACE_DOWN))))
+            KillCamSkip();
     } else if (!paused && !game.inputBlocked && game.deathCamT <= 0 && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
         // Click to switch who you're watching
         for (size_t k = 1; k <= game.f.size(); k++) {

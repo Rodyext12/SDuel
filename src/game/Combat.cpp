@@ -1,6 +1,7 @@
 #include "Combat.hpp"
 #include "../core/Utils.hpp"
 #include "Game.hpp"
+#include "KillCam.hpp"
 #include "../net/Client.hpp"
 #include "../net/Host.hpp"
 #include "../net/Multiplayer.hpp"
@@ -63,14 +64,16 @@ void Damage(int victim, int attacker, float dmg, bool head, const char* how) {
         v.deathT = 0;
         v.sliding = false;
         if (victim == 0) {
-            game.deathCamT = 2.2f;
+            game.deathCamT = DEATH_CAM_TIME;
             game.killerId = attacker;
+            KillCamOnDeath(attacker, how[0] == 'S' ? W_SNIPER : W_KNIFE, head);   // replays after the death cam
         }
         Fighter& a = game.f[attacker];
         a.kills++;
         if (attacker == 0) { game.coinsEarned += 10; }
         game.feed.push_back({a.name, v.name, a.team, v.team, how[0] == 'S' ? W_SNIPER : W_KNIFE, head, 5.f});
         if (attacker == 0) {
+            KillCamOnKill(victim, how[0] == 'S' ? W_SNIPER : W_KNIFE, head);   // replayed at the end of the round
             game.killPopT = 2.2f; game.killPopName = v.name; game.killPopHead = head;
             game.roundKills++;
             if (how[0] == 'S') { game.habit.sniperKills++; }
@@ -98,6 +101,7 @@ void FireSniper(int id) {
     const Hit h = Raycast(o, dir, id);
     const Vector3 muzzle = Vector3Add(o, Vector3Add(Vector3Scale(FlatRight(character.yaw), 0.25f), Vector3{0, -0.2f, 0}));
     game.tracers.push_back({muzzle, h.point, 0.35f, character.isPlayer ? Color{255, 240, 150, 255} : Color{255, 120, 90, 255}});
+    KillCamShot(muzzle, h.point, game.tracers.back().c);
     NetOnTracer(id, muzzle, h.point, game.tracers.back().c);
     if (h.who >= 0 && game.f[h.who].team != character.team) Damage(h.who, id, 100, h.head, "SNIPER");
     character.ammo--;
