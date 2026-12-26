@@ -2,6 +2,7 @@
 #include "../core/Utils.hpp"
 #include "Combat.hpp"
 #include "Game.hpp"
+#include "KillCam.hpp"
 #include "../render/ViewModel.hpp"
 #include "../save/Profile.hpp"
 #include "../skins/Skins.hpp"
@@ -63,7 +64,7 @@ void PlayerCombat(Fighter& character, bool frozen) {
     if (IsKeyPressed(KEY_ONE)) SwapWeapon(character, W_SNIPER);
     if (IsKeyPressed(KEY_TWO)) SwapWeapon(character, W_KNIFE);
     if (IsKeyPressed(KEY_F) && character.reloadT <= 0 && character.scopeT < 0.05f && character.swingT <= 0) view.inspectT = 2.2f;
-    if (IsKeyPressed(KEY_Q) || GetMouseWheelMove() != 0 || (pad && IsGamepadButtonPressed(0, GAMEPAD_BUTTON_RIGHT_FACE_UP)))
+    if (!KillCamActive() && (IsKeyPressed(KEY_Q) || GetMouseWheelMove() != 0 || (pad && IsGamepadButtonPressed(0, GAMEPAD_BUTTON_RIGHT_FACE_UP))))   // (Q skips a replay)
         SwapWeapon(character, character.weapon == W_SNIPER ? W_KNIFE : W_SNIPER);
     if ((IsKeyPressed(KEY_R) || (pad && IsGamepadButtonPressed(0, GAMEPAD_BUTTON_RIGHT_FACE_LEFT))) &&
         character.weapon == W_SNIPER && character.ammo < MAG_SIZE && character.reloadT <= 0)

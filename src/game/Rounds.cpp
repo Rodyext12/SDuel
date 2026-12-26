@@ -69,24 +69,26 @@ static void CheckRoundEnd() {
             game.coinsEarned += 5;
         }
     }
-    if (winner >= 0 && game.score[winner] >= TEAM_TARGET_SCORE) {
-        game.matchWinner = winner;
-        game.phase = PH_MATCH_END;
-        const bool won = winner == game.f[0].team;
-        game.coinsEarned += won ? 100 : 30;
-        profile.coins += game.coinsEarned;
-        if (won) { profile.wins++; }
-        else { profile.losses++; }
-        if (game.coachFlicks >= COACH_MIN_FLICKS) { 
-            profile.coachMatches++;
-        }
-        SaveProfile();
-        EnableCursor();
-    } else {
-        game.phase = PH_ROUND_END;
-        game.phaseT = byKill ? ROUND_END_KILL_TIME : ROUND_END_TIME;   // a longer break when there's a kill cam to watch
-        game.roundEndTotal = game.phaseT;
+    // The match-winning round ends like any other first (its kill cam and banner), then the results come up.
+    if (winner >= 0 && game.score[winner] >= TEAM_TARGET_SCORE) game.matchWinner = winner;
+    game.phase = PH_ROUND_END;
+    game.phaseT = byKill ? ROUND_END_KILL_TIME : ROUND_END_TIME;   // a longer break when there's a kill cam to watch
+    game.roundEndTotal = game.phaseT;
+}
+
+// The last round's break is over: the results screen, coins and the win or loss.
+static void FinishMatch() {
+    game.phase = PH_MATCH_END;
+    const bool won = game.matchWinner == game.f[0].team;
+    game.coinsEarned += won ? 100 : 30;
+    profile.coins += game.coinsEarned;
+    if (won) { profile.wins++; }
+    else { profile.losses++; }
+    if (game.coachFlicks >= COACH_MIN_FLICKS) {
+        profile.coachMatches++;
     }
+    SaveProfile();
+    EnableCursor();
 }
 
 void UpdateMatch(float dt) {
@@ -140,9 +142,6 @@ void UpdateMatch(float dt) {
     }
 
     Fighter& me = game.f[0];
-    if (me.alive && KillCamActive() && !paused && !game.inputBlocked &&
-        (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) || IsKeyPressed(KEY_SPACE) || (IsGamepadAvailable(0) && IsGamepadButtonPressed(0, GAMEPAD_BUTTON_RIGHT_FACE_DOWN))))
-        KillCamSkip();   // the replay of your own kill, at the end of a round
     if (me.alive) {
         if (!paused) { PlayerLook(me); CoachUpdate(me, dt); }
         UpdateWeaponTimers(me, dt);
@@ -150,10 +149,7 @@ void UpdateMatch(float dt) {
         PlayerMove(me, dt, frozen || paused);
         UpdateViewAnim(me, dt);
     } else if (KillCamActive()) {
-        // The kill cam: click, Space or A skips it
-        if (!paused && !game.inputBlocked && (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) || IsKeyPressed(KEY_SPACE) ||
-                                               (IsGamepadAvailable(0) && IsGamepadButtonPressed(0, GAMEPAD_BUTTON_RIGHT_FACE_DOWN))))
-            KillCamSkip();
+        // The kill cam is playing (hold Q to skip it: game/KillCam.cpp); clicking doesn't switch who you watch
     } else if (!paused && !game.inputBlocked && game.deathCamT <= 0 && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
         // Click to switch who you're watching
         for (size_t k = 1; k <= game.f.size(); k++) {
@@ -188,6 +184,9 @@ void UpdateMatch(float dt) {
     if (game.phase == PH_LIVE) { CheckRoundEnd(); }
     else if (game.phase == PH_ROUND_END) {
         game.phaseT -= dt;
-        if (game.phaseT <= 0) { game.round++; SpawnRound(); }
+        if (game.phaseT <= 0) {
+            if (game.matchWinner >= 0) FinishMatch();
+            else { game.round++; SpawnRound(); }
+        }
     }
 }

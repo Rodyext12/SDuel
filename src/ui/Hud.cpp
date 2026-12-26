@@ -81,7 +81,14 @@ static void DrawKillCamOverlay(int sw, int sh, Color enemy) {
     const float w = 360;
     DrawRectangleRounded({cx - w / 2, sh - 82.f, w, 6}, 1.f, 4, Fade(WHITE, 0.18f));
     DrawRectangleRounded({cx - w / 2, sh - 82.f, w * KillCamProgress(), 6}, 1.f, 4, enemy);
-    TextC(UiPadMode() ? "A TO SKIP" : "CLICK OR SPACE TO SKIP", cx, sh - 66.f, 12, Fade(WHITE, 0.7f));
+    // Hold Q to skip: the key, with a ring filling up as you hold it
+    const float hold = KillCamSkipProgress();
+    const Vector2 key{cx - 52, sh - 52.f};
+    DrawRing(key, 13, 16, 0, 360, 32, Fade(WHITE, 0.15f));
+    if (hold > 0) DrawRing(key, 13, 16, -90, -90 + 360 * hold, 32, enemy);
+    DrawRectangleRounded({key.x - 10, key.y - 10, 20, 20}, 0.3f, 4, Fade(WHITE, 0.85f));
+    TextC(UiPadMode() ? "A" : "Q", key.x, key.y - 7, 14, BLACK);
+    DrawText("HOLD TO SKIP", (int)(key.x + 24), (int)(key.y - 6), 12, Fade(WHITE, 0.75f));
 }
 
 void DrawMatchHUD(int sw, int sh, float scopeA) {
@@ -217,12 +224,14 @@ void DrawMatchHUD(int sw, int sh, float scopeA) {
     if (game.phase == PH_ROUND_END && KillCamActive()) {
         // The kill cam is playing: the result goes small at the top for now, the big banner comes after.
         const bool drawn = game.roundWinner < 0, win = game.roundWinner == ally;
-        TextC(drawn ? "DRAW" : (win ? "ROUND WON" : "ROUND LOST"), cx, 70, 18, drawn ? WHITE : (win ? ac : ec));
+        const bool last = game.matchWinner >= 0;   // this round won the match
+        TextC(drawn ? "DRAW" : (win ? (last ? "VICTORY" : "ROUND WON") : (last ? "DEFEAT" : "ROUND LOST")), cx, 70, 18, drawn ? WHITE : (win ? ac : ec));
     } else if (game.phase == PH_ROUND_END) {
         if (!bannerOn) { bannerOn = true; bannerFrom = game.phaseT; }
         const float t = bannerFrom - game.phaseT, a = Smooth(t / 0.25f);
         const bool drawn = game.roundWinner < 0, win = game.roundWinner == ally;
-        const char* word = drawn ? "DRAW" : (win ? "ROUND WON" : "ROUND LOST");
+        const bool last = game.matchWinner >= 0;   // this round won the match: the results come next
+        const char* word = drawn ? "DRAW" : (win ? (last ? "VICTORY" : "ROUND WON") : (last ? "DEFEAT" : "ROUND LOST"));
         const Color wc = drawn ? WHITE : (win ? ac : ec);
         const float h = 130 * a, top = cy - 45 - h / 2;
         DrawRectangle(0, (int)top, sw, (int)h, Fade({12, 14, 18, 255}, 0.82f));

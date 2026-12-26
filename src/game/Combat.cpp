@@ -68,6 +68,7 @@ void Damage(int victim, int attacker, float dmg, bool head, const char* how) {
             game.killerId = attacker;
             KillCamOnDeath(attacker, how[0] == 'S' ? W_SNIPER : W_KNIFE, head);   // replays after the death cam
         }
+        KillCamKill(victim, attacker);   // online, the host sends its recording to a guest it killed
         Fighter& a = game.f[attacker];
         a.kills++;
         if (attacker == 0) { game.coinsEarned += 10; }
@@ -90,6 +91,7 @@ void Damage(int victim, int attacker, float dmg, bool head, const char* how) {
 void FireSniper(int id) {
     Fighter& character = game.f[id];
     if (character.fireCd > 0 || character.reloadT > 0 || character.ammo <= 0 || character.swapT > 0) return;
+    if (id == 0) KillCamOwnAttack();
     Vector3 dir = Forward(character.yaw, character.pitch);
     const float horizSpeed = sqrtf(character.vel.x * character.vel.x + character.vel.z * character.vel.z);
     float spread = Lerp(0.09f, 0.0f, Clamp(character.scopeT, 0, 1)) + (character.grounded ? 0 : 0.035f) + (horizSpeed > 5 ? 0.006f : 0) + (character.sliding ? 0.015f : 0);
@@ -120,6 +122,7 @@ void FireSniper(int id) {
 void KnifeAttack(int id, bool heavy) {
     Fighter& character = game.f[id];
     if (character.knifeCd > 0 || character.swapT > 0) return;
+    if (id == 0) KillCamOwnAttack();
     character.knifeCd = heavy ? 1.0f : 0.45f;
     character.swingT = 1.f;
     character.swingSide = -character.swingSide;

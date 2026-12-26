@@ -31,6 +31,15 @@ std::string PlayerName() {
 // On a client, my fighter is swapped with slot 0 so the rest of the code can treat game.f[0] as "me".
 int MapIdx(int i) { const int m = net.myFighter; return i == m ? 0 : (i == 0 ? m : i); }
 
+void NetSendKillClip(const Wr& w, int victimHost) {
+    if (NetIsHost()) {
+        if (victimHost > 0 && victimHost < (int)game.f.size() && game.f[victimHost].remote > 0)
+            transport::Send(game.f[victimHost].remote, w.b, true);
+    } else if (NetIsClient()) {
+        transport::Send(0, w.b, true);
+    }
+}
+
 void SendAll(const Wr& w, bool reliable, int except) {
     for (auto& m : net.members) if (m.peer > 0 && m.peer != except) transport::Send(m.peer, w.b, reliable);
 }

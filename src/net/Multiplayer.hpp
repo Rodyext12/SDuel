@@ -7,9 +7,10 @@
 #include "net_transport.hpp"
 
 enum MsgType : uint8_t { C_HELLO = 1, C_STATE, C_HIT, C_SHOT, S_ROOM, S_REJECT, S_START, S_SNAP, S_FEED, S_TRACER, S_TOROOM,
-                         C_LOBBY, S_LOBBY };  // walking around the lobby together
+                         C_LOBBY, S_LOBBY,    // walking around the lobby together
+                         C_KILLCLIP, S_KILLCLIP };   // a killer's recording of a kill, for the victim's kill cam
 
-static const int NET_VERSION = 6;  // the message format. The full version check (game version + build) is in core/Version.hpp
+static const int NET_VERSION = 7;  // the message format. The full version check (game version + build) is in core/Version.hpp
 
 struct Wr {
     std::vector<uint8_t> b;
@@ -76,6 +77,7 @@ std::string ModeName(int perTeam, bool ffa);
 std::string PlayerName();
 int         MapIdx(int i);
 void        SendAll(const Wr& w, bool reliable, int except = -1);
+void        NetSendKillClip(const Wr& w, int victimHost);   // host: to the victim's game; guest: to the host
 void        PackFighter(Wr& w, const Fighter& f);
 FState      ReadFighter(Rd& r);
 void        ApplyLook(Fighter& f, const FState& s);

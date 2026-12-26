@@ -14,9 +14,15 @@ void KillCamTick(float dt);                                       // every frame
 void KillCamShot(Vector3 a, Vector3 b, Color c);                  // a tracer, wherever it was fired
 void KillCamOnDeath(int killer, int weapon, bool head);          // you were taken out (it starts after the death cam)
 void KillCamOnKill(int victim, int weapon, bool head);           // you got a kill (replayed when the round ends, if you're alive)
+void KillCamKill(int victim, int attacker);                       // anyone was killed (the host sends clips to guests)
+void KillCamOwnAttack();                                          // you fired or swung (marks the real moment of your kills)
+
+struct Rd;
+void KillCamReceiveClip(Rd& r);                                   // the killer's recording of your death, over the network
 
 bool KillCamActive();
 void KillCamSkip();
+float KillCamSkipProgress();                                      // how far through holding Q to skip, 0..1
 int  KillCamKiller();                                             // whose eyes the replay is through
 bool KillCamYours();                                              // the replay of your own kill (not of your death)
 bool KillCamSlowMo();                                             // the moment of the shot, played slowly

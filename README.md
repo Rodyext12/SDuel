@@ -79,10 +79,15 @@ only want to play don't need the SDK: a ready-built copy of the game (the progra
   3 s freeze, a 1:40 clock, and spectating after you die.
 - **Kill cam**: when you're taken out, the game replays the last couple of seconds through the eyes of whoever
   got you (through their scope if they were scoped), slows down for the shot, and shows who it was, the weapon,
-  the distance and whether it was a headshot. Click, Space or A skips it. **Your own kills** get replayed too:
+  the distance and whether it was a headshot. Hold Q (or A on a controller) to skip it. Online, the replay of your death comes
+  from the killer's own game: it sends its recording of the kill (about 30 frames a second, a few KB) to the host,
+  who uses it or passes it on to you, so you see exactly what they saw. Everyone sees other players a fraction of
+  a second in the past, so your own recording would have you ahead of where they were aiming. **Your own kills** get replayed too:
   when a round ends and you're still standing, the break plays your latest kill of that round from your own
-  eyes ("YOUR KILL"), with your skin and charm on the gun. Every copy of the game records the
-  last 6 seconds of what it shows, so it works online too without sending anything extra. When a round ends on
+  eyes ("YOUR KILL"), with your skin and charm on the gun.
+  The match-winning kill gets its kill cam too: the last round ends like the others (with VICTORY or DEFEAT on
+  the banner), and the results screen comes up after. Every copy of the game records the
+  last 20 seconds of what it shows. When a round ends on
   a kill, the break before the next round is longer (6.3 s instead of 3.5 s) so the kill cam fits; offline it's
   cut short again once the kill cam ends or you skip it. The killer's gun shows without a skin, since other
   players' skins aren't sent over the network.

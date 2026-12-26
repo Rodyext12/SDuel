@@ -259,6 +259,15 @@ void NetHostHandle(const transport::Event& e) {
             else if (Vector3Distance(att.pos, vic.pos) > 4.5f) break;  // knife reach (with some slack for lag)
             Damage(v, a, Clamp(dmg, 0.f, 100.f), head, how == 0 ? "SNIPER" : how == 2 ? "BACKSTAB" : "KNIFE");
         } break;
+        case C_KILLCLIP: {   // a guest's recording of a kill they got: use it if it's our death, or pass it on
+            if (mi < 0 || !net.inMatch || e.data.size() < 4) break;
+            const int killer = e.data[1], victim = e.data[2];
+            if (killer != net.members[mi].fighter || victim >= (int)game.f.size()) break;   // only your own kills
+            if (victim == 0) { KillCamReceiveClip(r); break; }
+            std::vector<uint8_t> fwd = e.data;
+            fwd[0] = S_KILLCLIP;
+            if (game.f[victim].remote > 0) transport::Send(game.f[victim].remote, fwd, true);
+        } break;
         case C_SHOT: {
             if (mi < 0 || !net.inMatch) break;
             const Vector3 a = r.v3(), b = r.v3();

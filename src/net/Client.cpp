@@ -130,7 +130,9 @@ static void NetClientSnapshot(Rd& r) {
         game.phase = (Phase)phase;
         if (old == PH_FREEZE && phase == PH_LIVE) game.bannerT = 2.2f;
         if (phase == PH_ROUND_END) game.roundEndTotal = std::max(phaseT, 0.1f);   // the host chose how long the break is
-        if (phase == PH_ROUND_END || phase == PH_MATCH_END) {
+        // The round result (and its coins) comes once: at the round's end, or straight at the match end if we
+        // somehow missed the round end in between.
+        if (phase == PH_ROUND_END || (phase == PH_MATCH_END && old != PH_ROUND_END)) {
             game.roundReason = ReasonText(rw, reason);
             if (rw >= 0 && rw == game.f[0].team) game.coinsEarned += 5;
         }
@@ -267,6 +269,7 @@ void NetClientHandle(const transport::Event& e) {
         case S_START: NetClientStart(r); break;
         case S_SNAP: if (net.inMatch) NetClientSnapshot(r); break;
         case S_FEED: if (net.inMatch) NetClientFeed(r); break;
+        case S_KILLCLIP: if (net.inMatch) KillCamReceiveClip(r); break;   // the killer's recording of our death
         case S_TRACER: if (net.inMatch) { Vector3 a = r.v3(), b = r.v3(); if (r.ok) { game.tracers.push_back({a, b, 0.35f, {255, 120, 90, 255}}); KillCamShot(a, b, {255, 120, 90, 255}); } } break;
         case S_TOROOM:   // the match is over: back to the lobby with everyone
             net.inMatch = false;
