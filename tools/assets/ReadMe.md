@@ -1,0 +1,1 @@
+this image is made to show in game how the skin gonna looks like
