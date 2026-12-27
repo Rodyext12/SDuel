@@ -23,7 +23,42 @@ static bool Online() { return net.mode != 0 && net.inRoom; }
 // Which member of the room I am (the host is always 0).
 static int MyIndex() { return NetIsHost() ? 0 : net.myIndex; }
 
+// --- The armory: online it takes turns showing everyone's loadout ---
+static const float ARMORY_SHOW_TIME = 5.f;   // seconds on each player before moving to the next
+static const float ARMORY_NEAR = 5.5f;       // close enough to flip through it with E
+static int armoryShow = 0;                   // which member it's showing
+static float armoryT = 0;                    // how long it has been showing them
+
+struct ArmoryEntry { std::string name; Loadout loadout; bool host = false, me = false, known = true; };
+
+static int ArmoryCount() { return Online() ? std::max(1, (int)net.members.size()) : 1; }
+
+static ArmoryEntry ArmoryShowing() {
+    ArmoryEntry e;
+    const int n = ArmoryCount();
+    if (armoryShow >= n) armoryShow = 0;
+    if (!Online() || net.members.empty() || armoryShow == MyIndex()) {
+        e.name = PlayerName(); e.loadout = MyLoadout(); e.me = true; e.host = !Online() || NetIsHost();
+        return e;
+    }
+    const NetMember& m = net.members[armoryShow];
+    e.name = m.name; e.loadout = m.loadout; e.host = armoryShow == 0; e.known = m.hasLoadout;
+    return e;
+}
+
+static bool NearArmory() { return !game.f.empty() && Vector2Length({game.f[0].pos.x, game.f[0].pos.z}) < ARMORY_NEAR; }
+
+static void UpdateArmory(float dt) {
+    const int n = ArmoryCount();
+    armoryT += dt;
+    const bool next = n > 1 && game.menu == MENU_NONE && NearArmory() &&
+                      (IsKeyPressed(KEY_E) || (IsGamepadAvailable(0) && IsGamepadButtonPressed(0, GAMEPAD_BUTTON_RIGHT_FACE_LEFT)));
+    if (next || (n > 1 && armoryT >= ARMORY_SHOW_TIME)) { armoryShow = (armoryShow + 1) % n; armoryT = 0; }
+    if (armoryShow >= n) { armoryShow = 0; armoryT = 0; }
+}
+
 void UpdateLobby(float dt) {
+    UpdateArmory(dt);
     const bool pad = IsGamepadAvailable(0);
     const bool start = pad && IsGamepadButtonPressed(0, GAMEPAD_BUTTON_MIDDLE_RIGHT);
     const bool select = pad && IsGamepadButtonPressed(0, GAMEPAD_BUTTON_MIDDLE_LEFT);
@@ -164,8 +199,14 @@ static void DrawGlassAndLight() {
     DrawCylinder({0, 0.98f, 0}, 0.1f, 1.1f, 4.6f, 24, Fade({255, 240, 200, 255}, 0.05f));    // its spotlight
 }
 
-// The armory in the middle of the room: your equipped rifle and knife, turning on a pedestal under a spotlight.
+// The armory in the middle of the room: a player's equipped rifle and knife, turning on a pedestal under a
+// spotlight. Each new player's weapons pop in.
 static void DrawArmory(float t) {
+    const ArmoryEntry show = ArmoryShowing();
+    const float k = Clamp(armoryT / 0.35f, 0.f, 1.f);
+    const float pop = Online() && ArmoryCount() > 1 ? 1.f - (1.f - k) * (1.f - k) * (1.f - k) : 1.f;   // ease out
+    const Skin *rifle = show.loadout.Rifle(), *knife = show.loadout.Knife();
+    const int charm = show.loadout.charm;
     FloorRing({0, 0.012f, 0}, 2.25f, 40, -t * 0.25f, 0.06f, {255, 200, 60, 255});
     FloorRing({0, 0.012f, 0}, 2.05f, 60, t * 0.15f, 0.03f, {255, 200, 60, 140});
     DrawCylinder({0, 0, 0}, 1.05f, 1.15f, 0.9f, 32, {40, 44, 58, 255});
@@ -174,16 +215,16 @@ static void DrawArmory(float t) {
     rlPushMatrix();   // the rifle, turning
     rlTranslatef(0, 1.85f, 0);
     rlRotatef(t * 28.f, 0, 1, 0);
-    rlScalef(1.3f, 1.3f, 1.3f);
+    rlScalef(1.3f * pop, 1.3f * pop, 1.3f * pop);
     rlTranslatef(0, 0, 0.98f);
-    DrawSniperModel(EquippedSkin(W_SNIPER), {0.05f, 0.025f, -0.78f}, {0, -0.085f, -0.86f}, {34, 35, 39, 255});
-    if (const Charm* charm = EquippedCharm()) {   // its charm, swaying a little under the sling loop
+    DrawSniperModel(rifle, {0.05f, 0.025f, -0.78f}, {0, -0.085f, -0.86f}, {34, 35, 39, 255});
+    if (charm >= 0) {   // its charm, swaying a little under the sling loop
         for (int i = 1; i <= 4; i++) DrawSphere({-0.07f, 0.02f - 0.017f * i, -0.97f}, 0.005f, {200, 200, 208, 255});
         rlPushMatrix();
         rlTranslatef(-0.07f, 0.02f - 0.073f, -0.97f);
         rlScalef(1.8f, 1.8f, 1.8f);
         rlRotatef(sinf(t * 1.7f) * 12.f, 0, 0, 1);
-        DrawCharmModel(charm->cat);
+        DrawCharmModel(charm);
         rlPopMatrix();
     }
     rlPopMatrix();
@@ -191,9 +232,9 @@ static void DrawArmory(float t) {
     rlTranslatef(0, 1.35f, 0);
     rlRotatef(-t * 40.f, 0, 1, 0);
     rlRotatef(90, 0, 1, 0);
-    rlScalef(2.2f, 2.2f, 2.2f);
+    rlScalef(2.2f * pop, 2.2f * pop, 2.2f * pop);
     rlTranslatef(0, 0, 0.12f);
-    DrawKnifeModelMesh(EquippedSkin(W_KNIFE));
+    DrawKnifeModelMesh(knife);
     rlPopMatrix();
 }
 
@@ -267,18 +308,44 @@ void DrawLobbyHUD(Camera3D& cam, int sw, int sh) {
             const Vector3 head = {m.avatar.pos.x, m.avatar.pos.y + m.avatar.eyeH + 0.55f, m.avatar.pos.z};
             if (!OnScreen(head, cam) || Vector3Distance(head, cam.position) > 30) continue;
             const Vector2 s = GetWorldToScreen(head, cam);
-            const int tw = MeasureText(m.name.c_str(), 16);
-            DrawRectangleRounded({s.x - tw / 2.f - 8, s.y - 4, tw + 16.f, 24}, 0.5f, 6, {20, 22, 30, 180});
-            DrawText(m.name.c_str(), (int)(s.x - tw / 2.f), (int)s.y, 16, k == 0 ? GOLD : WHITE);
+            // The name, and under it the rifle skin they have on.
+            const Skin* rs = m.hasLoadout ? m.loadout.Rifle() : nullptr;
+            const char* gun = !m.hasLoadout ? "" : rs ? CATALOG[rs->cat].name : "Default rifle";
+            const int tw = std::max(MeasureText(m.name.c_str(), 16), MeasureText(gun, 11));
+            const float th = m.hasLoadout ? 38.f : 24.f;
+            DrawRectangleRounded({s.x - tw / 2.f - 8, s.y - 4, tw + 16.f, th}, 0.4f, 6, {20, 22, 30, 180});
+            TextC(m.name.c_str(), s.x, s.y, 16, k == 0 ? GOLD : WHITE);
+            if (m.hasLoadout) TextC(gun, s.x, s.y + 19, 11, rs ? RARITY_COLOR[CATALOG[rs->cat].rarity] : LIGHTGRAY);
         }
-    // The armory's label.
-    const Vector3 al = {0, 2.75f, 0};
+    // The armory's label: whose loadout it is, and what's in it.
+    const Vector3 al = {0, 2.9f, 0};   // the top of the spotlight, above the glass case: the box hangs above it
     if (OnScreen(al, cam) && Vector3Distance(al, cam.position) < 14) {
-        const Vector2 s = GetWorldToScreen(al, cam);
-        TextC("ARMORY", s.x, s.y - 30, 20, {255, 200, 60, 255});
-        const Skin *rs = EquippedSkin(W_SNIPER), *ks = EquippedSkin(W_KNIFE);
-        TextC(rs ? CATALOG[rs->cat].name : "Default rifle", s.x, s.y - 6, 13, rs ? RARITY_COLOR[CATALOG[rs->cat].rarity] : LIGHTGRAY);
-        TextC(ks ? CATALOG[ks->cat].name : "Default knife", s.x, s.y + 10, 13, ks ? RARITY_COLOR[CATALOG[ks->cat].rarity] : LIGHTGRAY);
+        Vector2 s = GetWorldToScreen(al, cam);
+        s.y -= 70;   // the box's middle, so its bottom edge sits at the anchor and the weapons stay in view
+        const ArmoryEntry show = ArmoryShowing();
+        const int n = ArmoryCount();
+        const Skin *rs = show.loadout.Rifle(), *ks = show.loadout.Knife();
+        const int ch = show.loadout.charm;
+        const char* who = show.me ? (n > 1 ? TextFormat("%s (YOU)", show.name.c_str()) : show.name.c_str()) : show.name.c_str();
+        const float pw = std::max(190.f, (float)MeasureText(who, 18) + 40), ph = 112.f + (n > 1 ? 16 : 0);
+        DrawRectangleRounded({s.x - pw / 2, s.y - 62, pw, ph}, 0.18f, 8, {20, 22, 30, 170});
+        TextC("ARMORY", s.x, s.y - 54, 14, {255, 200, 60, 255});
+        TextC(who, s.x, s.y - 36, 18, show.host && Online() ? GOLD : WHITE);
+        if (!show.known) {
+            TextC("loading loadout...", s.x, s.y - 8, 13, GRAY);
+        } else {
+            TextC(rs ? CATALOG[rs->cat].name : "Default rifle", s.x, s.y - 12, 13, rs ? RARITY_COLOR[CATALOG[rs->cat].rarity] : LIGHTGRAY);
+            TextC(ks ? CATALOG[ks->cat].name : "Default knife", s.x, s.y + 4, 13, ks ? RARITY_COLOR[CATALOG[ks->cat].rarity] : LIGHTGRAY);
+            TextC(ch >= 0 ? TextFormat("Charm: %s", CHARMS[ch].name) : "No charm", s.x, s.y + 20, 13,
+                  ch >= 0 ? RARITY_COLOR[CHARMS[ch].rarity] : GRAY);
+        }
+        if (n > 1) {   // one dot per player, the lit one is who's showing
+            const float gap = 14, x0 = s.x - gap * (n - 1) / 2.f;
+            for (int i = 0; i < n; i++)
+                DrawCircle((int)(x0 + gap * i), (int)s.y + 40, i == armoryShow ? 4.f : 3.f,
+                           i == armoryShow ? Color{255, 200, 60, 255} : Color{110, 114, 130, 255});
+            if (NearArmory()) TextC(IsGamepadAvailable(0) ? "X  NEXT PLAYER" : "E  NEXT PLAYER", s.x, s.y + 52, 11, LIGHTGRAY);
+        }
     }
 
     TextC("BOLT & BLADE", 120, 18, 28, {255, 200, 60, 255});

@@ -4,13 +4,15 @@
 
 #include "../core/types.hpp"
 #include "../game/Fighter.hpp"
+#include "../skins/Skins.hpp"
 #include "net_transport.hpp"
 
 enum MsgType : uint8_t { C_HELLO = 1, C_STATE, C_HIT, C_SHOT, S_ROOM, S_REJECT, S_START, S_SNAP, S_FEED, S_TRACER, S_TOROOM,
                          C_LOBBY, S_LOBBY,    // walking around the lobby together
-                         C_KILLCLIP, S_KILLCLIP };   // a killer's recording of a kill, for the victim's kill cam
+                         C_KILLCLIP, S_KILLCLIP,     // a killer's recording of a kill, for the victim's kill cam
+                         C_LOADOUT, S_LOADOUT };     // what everyone has equipped, for the lobby's armory
 
-static const int NET_VERSION = 7;  // the message format. The full version check (game version + build) is in core/Version.hpp
+static const int NET_VERSION = 8;  // the message format. The full version check (game version + build) is in core/Version.hpp
 
 struct Wr {
     std::vector<uint8_t> b;
@@ -36,6 +38,19 @@ struct Rd {
     std::string str() { int n = u8(); std::string s; for (int k = 0; k < n; k++) s += (char)u8(); return s; }
 };
 
+// What a player has equipped: rifle and knife skins (cat -1 = the default) and the charm on the rifle (-1 = none).
+// It's only for showing off in the lobby, so it carries just what's needed to draw them.
+struct Loadout {
+    Skin rifle{-1, 0, 0.f}, knife{-1, 0, 0.f};
+    int charm = -1;
+    const Skin* Rifle() const { return rifle.cat >= 0 ? &rifle : nullptr; }
+    const Skin* Knife() const { return knife.cat >= 0 ? &knife : nullptr; }
+};
+bool    SameLoadout(const Loadout& a, const Loadout& b);
+Loadout MyLoadout();                       // from your save file
+void    PackLoadout(Wr& w, const Loadout& l);
+Loadout ReadLoadout(Rd& r);                // checked: anything out of range becomes the default
+
 struct NetMember {
     int peer = 0;
     std::string name;
@@ -44,6 +59,8 @@ struct NetMember {
     Fighter avatar;           // where they are in the lobby (drawn smoothly from network updates)
     bool inLobby = false;     // walking around the lobby right now (not in the range, not still loading)
     float lobbySeen = -100;   // host: when we last heard where they are
+    Loadout loadout;          // what they have equipped
+    bool hasLoadout = false;  // false until their loadout arrives
 };
 
 struct NetState {
@@ -58,6 +75,9 @@ struct NetState {
     int myIndex = 0;                 // client: my place in members
     int padIndex = -1;               // the pad everyone is standing on (counting down to a match), or -1
     float padT = 0, lobbySendT = 0;
+    float loadoutT = 10;             // time since we last sent loadouts (starts high: send right away)
+    bool loadoutDirty = true;        // host: send everyone's loadouts soon
+    Loadout lastLoadout;             // client: the loadout we last told the host about
     int myFighter = 0;               // client: index of my fighter on the host
     uint32_t spawnId = 0, lastSpawnId = 0;
     float clock = 0;

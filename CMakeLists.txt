@@ -121,6 +121,17 @@ if(MINGW)
   # Put MinGW's C++ runtime inside the .exe, so it runs on Windows PCs that don't have MinGW installed.
   target_link_options(BoltAndBlade PRIVATE -static -static-libgcc -static-libstdc++)
 endif()
+# For builds you hand out: no console window behind the game (configure with -DBB_NO_CONSOLE=ON).
+# Left off normally, because the console shows the game's log, which helps when something goes wrong.
+option(BB_NO_CONSOLE "Windows: no console window behind the game" OFF)
+if(BB_NO_CONSOLE AND WIN32)
+  if(MINGW)
+    target_link_options(BoltAndBlade PRIVATE -mwindows)
+  elseif(MSVC)
+    set_target_properties(BoltAndBlade PROPERTIES WIN32_EXECUTABLE ON)
+    target_link_options(BoltAndBlade PRIVATE /ENTRY:mainCRTStartup)
+  endif()
+endif()
 if(UNIX AND NOT APPLE)
   set_target_properties(BoltAndBlade PROPERTIES BUILD_RPATH "$ORIGIN" INSTALL_RPATH "$ORIGIN")
 endif()

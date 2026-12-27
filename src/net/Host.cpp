@@ -18,6 +18,27 @@ static void NetHostRoomBroadcast() {
         w.u8((int)k);
         transport::Send(net.members[k].peer, w.b, true);
     }
+    net.loadoutDirty = true;   // the list changed: everyone needs the loadouts in the new order
+}
+
+// What everyone has equipped, for the armory: when something changes, and every few seconds anyway.
+static void NetHostLoadouts(float dt) {
+    if (net.members.empty()) return;
+    const Loadout mine = MyLoadout();
+    if (!net.members[0].hasLoadout || !SameLoadout(mine, net.members[0].loadout)) net.loadoutDirty = true;
+    net.members[0].loadout = mine;
+    net.members[0].hasLoadout = true;
+    net.loadoutT += dt;
+    if (!net.loadoutDirty && net.loadoutT < 3.f) return;
+    net.loadoutDirty = false;
+    net.loadoutT = 0;
+    Wr w(S_LOADOUT);
+    w.u8((int)net.members.size());
+    for (const NetMember& m : net.members) {
+        w.u8(m.hasLoadout);
+        if (m.hasLoadout) PackLoadout(w, m.loadout);
+    }
+    SendAll(w, true);
 }
 
 void NetHost(int perTeam, bool ffa, bool bots, bool friendsOnly) {
@@ -102,6 +123,7 @@ void NetHostBackToRoom() {
 
 // --- The lobby: everyone sees everyone walking around, and standing on a pad together starts that mode ---
 void NetHostLobby(float dt) {
+    NetHostLoadouts(dt);
     // Who's on which pad. A match starts when everyone in the room stands on the same (match) pad.
     int common = -2;
     bool everyone = true;
@@ -227,6 +249,15 @@ void NetHostHandle(const transport::Event& e) {
             m.avatar.team = mi;
             m.inLobby = true;
             m.lobbySeen = net.clock;
+        } break;
+        case C_LOADOUT: {   // what they have equipped
+            if (mi < 0) break;
+            const Loadout l = ReadLoadout(r);
+            if (!r.ok) break;
+            NetMember& m = net.members[mi];
+            if (!m.hasLoadout || !SameLoadout(l, m.loadout)) net.loadoutDirty = true;
+            m.loadout = l;
+            m.hasLoadout = true;
         } break;
         case C_STATE: {
             if (mi < 0 || !net.inMatch) break;

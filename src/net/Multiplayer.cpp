@@ -71,6 +71,57 @@ int PadAt(Vector3 pos) {
 
 int PadCap(int pad) { return pads[pad].ffa ? 6 : pads[pad].perTeam * 2; }
 
+// --- Loadouts ---
+
+bool SameLoadout(const Loadout& a, const Loadout& b) {
+    auto same = [](const Skin& x, const Skin& y) { return x.cat == y.cat && (x.cat < 0 || (x.pattern == y.pattern && x.wear == y.wear)); };
+    return same(a.rifle, b.rifle) && same(a.knife, b.knife) && a.charm == b.charm;
+}
+
+Loadout MyLoadout() {
+    Loadout l;
+    if (const Skin* s = EquippedSkin(W_SNIPER)) { l.rifle = *s; l.rifle.charm = -1; }
+    if (const Skin* s = EquippedSkin(W_KNIFE)) { l.knife = *s; l.knife.charm = -1; }
+    if (const Charm* c = EquippedCharm()) l.charm = c->cat;
+    return l;
+}
+
+static void PackSkin(Wr& w, const Skin& s) {
+    w.u8(s.cat + 1);
+    if (s.cat < 0) return;
+    w.u8(s.pattern & 255); w.u8((s.pattern >> 8) & 255);
+    w.f32(s.wear);
+}
+
+// A skin from the network: it has to be a real skin for that weapon, otherwise it's the default.
+static Skin ReadSkin(Rd& r, int weapon) {
+    Skin s{-1, 0, 0.f};
+    const int cat = r.u8() - 1;
+    if (cat < 0) return s;
+    const int pattern = r.u8() | (r.u8() << 8);
+    const float wear = r.f32();
+    if (cat >= CATALOG_N || CATALOG[cat].weapon != weapon) return s;
+    s.cat = cat;
+    s.pattern = std::min(std::max(pattern, 0), 999);
+    s.wear = Clamp(wear, 0.f, 1.f);
+    return s;
+}
+
+void PackLoadout(Wr& w, const Loadout& l) {
+    PackSkin(w, l.rifle);
+    PackSkin(w, l.knife);
+    w.u8(l.charm + 1);
+}
+
+Loadout ReadLoadout(Rd& r) {
+    Loadout l;
+    l.rifle = ReadSkin(r, W_SNIPER);
+    l.knife = ReadSkin(r, W_KNIFE);
+    const int c = r.u8() - 1;
+    l.charm = (c >= 0 && c < CHARMS_N) ? c : -1;
+    return l;
+}
+
 void NetLeave() {
     transport::Close();
     const std::vector<transport::Found> keep = net.games;
@@ -146,6 +197,22 @@ void NetUpdate(float dt) {
                 w.str(PlayerName());
                 w.str(GAME_VERSION);  // checked by the host: both players need the same version
                 w.str(BB_BUILD_ID);
+                transport::Send(0, w.b, true);
+            }
+        }
+        // What I have equipped, for everyone's armory: whenever it changes, and now and then in case it got lost.
+        if (net.inRoom && !net.inMatch) {
+            const Loadout mine = MyLoadout();
+            if (net.myIndex >= 0 && net.myIndex < (int)net.members.size()) {
+                net.members[net.myIndex].loadout = mine;   // my own shows right away
+                net.members[net.myIndex].hasLoadout = true;
+            }
+            net.loadoutT += dt;
+            if (!SameLoadout(mine, net.lastLoadout) || net.loadoutT >= 3.f) {
+                net.loadoutT = 0;
+                net.lastLoadout = mine;
+                Wr w(C_LOADOUT);
+                PackLoadout(w, mine);
                 transport::Send(0, w.b, true);
             }
         }

@@ -47,8 +47,9 @@ only want to play don't need the SDK: a ready-built copy of the game (the progra
   sits behind a shelter wall that nobody in the other half can see over, so you can't be spawn-killed. Baked
   lighting with soft shadows. Rounds last 75 seconds.
 - **Lobby**: a dusk arena with slate walls, gold trim and lit pillars. Glowing duel pads (with lanes on the floor
-  leading to them) line the front wall, and the **Armory** in the middle shows your equipped rifle and knife turning
-  in a glass case under a spotlight.
+  leading to them) line the front wall, and the **Armory** in the middle shows your equipped rifle, charm and knife
+  turning in a glass case under a spotlight. Online it takes turns showing **everyone's loadout** with their name
+  (5 seconds each, or press **E** / X near it for the next player).
 - **Settings anywhere**: open them from the pause menu during a match too (Esc or Start, then Settings). Offline the
   match stays paused while you're in there. Mouse sensitivity and the controller deadzone are sliders: drag or click
   them, nudge them with the arrow keys while pointing at them, or highlight one with the controller and push
@@ -121,7 +122,8 @@ Open **Tab, then Multiplayer**.
 - **Host a game**: pick a mode (it sets how many players fit), choose **Public** (anyone can find it) or **Friends
   only**, click **Create Game**, then **With bots** or **Players only**. You go straight into your lobby. Your game runs
   the match while you play, so nothing else has to stay open. When you close the game or quit, it ends for everyone.
-- **Play together in the lobby**: everyone who joins appears in your lobby, walking around with a name tag, and the
+- **Play together in the lobby**: everyone who joins appears in your lobby, walking around with a name tag (with
+  the rifle skin they have on underneath), the Armory shows each player's loadout in turn, and the
   panel at the top left lists who's there. **Stand on the same pad together** and, after a 3-second countdown, that
   mode starts for everyone (bots fill the empty slots if the host picked bots; the pad says if there are too many
   players for its mode). After the match everyone is back in the lobby together. The Range pad is just for you.
@@ -162,6 +164,7 @@ Open **Tab, then Multiplayer**.
 | Pause (lobby or match; has Quit Game in the lobby) | Esc | Start |
 | Cases, inventory and settings (lobby) | Tab | Select (Back/View) |
 | Room panel: invites, start, leave (online lobby) | R | Y |
+| Armory: next player's loadout (online lobby, near it) | E | X |
 | Menus: move / press / back / switch tabs | Mouse / click / Esc / click a tab | D-pad or left stick / A / B / LB, RB |
 
 ## Project layout

@@ -228,7 +228,8 @@ void NetClientHandle(const transport::Event& e) {
             for (int k = 0; k < n; k++) {
                 NetMember m;
                 m.name = r.str();
-                for (const NetMember& o : old) if (o.name == m.name) { m.avatar = o.avatar; m.inLobby = o.inLobby; }  // keep them where they were
+                for (const NetMember& o : old)   // keep them where they were, with what they had on
+                    if (o.name == m.name) { m.avatar = o.avatar; m.inLobby = o.inLobby; m.loadout = o.loadout; m.hasLoadout = o.hasLoadout; }
                 net.members.push_back(m);
             }
             net.myIndex = r.u8();
@@ -265,6 +266,18 @@ void NetClientHandle(const transport::Event& e) {
             }
             net.padIndex = pad < (int)pads.size() ? pad : -1;
             net.padT = padT;
+        } break;
+        case S_LOADOUT: {   // what everyone has equipped (mine included, as the host last heard it)
+            const int n = r.u8();
+            if (!r.ok || n != (int)net.members.size()) break;   // an old list: a newer one is on its way
+            for (int k = 0; k < n; k++) {
+                const bool has = r.u8();
+                const Loadout l = has ? ReadLoadout(r) : Loadout{};
+                if (!r.ok) break;
+                if (k == net.myIndex) continue;   // mine is always up to date here
+                net.members[k].loadout = l;
+                net.members[k].hasLoadout = has;
+            }
         } break;
         case S_START: NetClientStart(r); break;
         case S_SNAP: if (net.inMatch) NetClientSnapshot(r); break;
