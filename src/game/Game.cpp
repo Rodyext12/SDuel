@@ -6,6 +6,16 @@
 #include "../world/World.hpp"
 #include "../world/Maps.hpp"
 
+bool  Game::isFlag(const char* const name) {
+    const std::string key = name;
+    return isFlag(key);
+}
+
+
+bool Game::isFlag(const std::string& name) {
+    return flags.find(name) != flags.end();
+}
+
 Game game;
 
 void Toast(const std::string& s) { game.toast = s; game.toastT = 3; }

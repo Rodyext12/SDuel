@@ -23,6 +23,9 @@ struct Tracer { Vector3 a, b; float t; Color c; };
 
 struct FeedItem { std::string killer, victim; int kTeam, vTeam, weapon; bool head; float t; };
 
+# include <map>
+
+
 struct Game {
     Screen                screen       =  SCR_LOBBY;
     Menu                  menu         =  MENU_NONE;
@@ -95,8 +98,13 @@ struct Game {
     int                      charmPick  = CHARM_PICK_CLOSED;   // choosing a charm for a rifle: the skin index, -1 for the default rifle
     std::string              toast;
     float                    toastT     =  0;
+    // setting / flags
+    std::map<std::string, std::string> flags;
+    bool                               isFlag(const char* const  name);
+    bool                               isFlag(const std::string& name);
 };
 extern Game game;
+
 
 static const int TEAM_TARGET_SCORE = 6;
 static const char* BOT_NAMES[] = {"Ghost", "Viper", "Hawk", "Raven", "Blitz", "Nova", "Echo", "Rook", "Shade", "Talon",

@@ -41,12 +41,79 @@ static void HandleSteamOverlay() {
     }
 }
 
-int main() {
+
+//! if ! make this flag only work on none release vertion
+//* /////////////////////////
+//* flags idea to add      //
+//*    --noSteam           //
+//*    --offline           // like no steam but also remove the other multiplayer module
+//*   !--wireFrame         //
+//*    --noTexture         //
+//*   !--setCash=          //
+//*   !--freeRole          // test opening case
+//* Window                 //
+//*    --fullscreen   added//
+//*    --width=       added//
+//*    --height=      added//
+//* Game                   //
+//*    --map=              // load you in any map with no time so you can preview it and test it
+//*    --showShot=         // set a number of second were the show if visible as server and client side,
+//*                        //   like the cs:go 'sv_showimpacts'
+//*   !--setTimeScale=     //
+//* /////////////////////////
+#include <iostream>
+static int ParsingFlags(const int& ac, const char* const* av) {
+    if (ac == 1) { return 0; }
+    for (int i = 1; i < ac; i++) {
+        const size_t len = strlen(av[i]);
+        if (len > 2 && std::strncmp(av[i], "--", 2) == 0) {
+            size_t j = 2;
+            while (j < len && av[i][j] != '=') { j++; }
+            std::string key;
+            key.assign(av[i] + 2, j - 2);
+            if (av[i][j] == '=') {
+                game.flags[key] = av[i] + j + 1;
+            } else {
+                game.flags[key] = "";
+            }
+        }
+    }
+    # ifdef PRINT_FLAGS
+    std::map<std::string, std::string>::iterator it = game.flags.begin();
+    for (; it != game.flags.end(); it++) {
+        std::cout << it->first << ":" << it->second << std::endl;
+    }
+    #endif
+    return 0;
+}
+
+static void setStartWindowSize(int& width, int& height) {
+    if (game.isFlag("width")) {
+        int temp = std::atoi(game.flags["width"].c_str());
+        if (temp != 0) { width = temp; }
+    }
+    if (game.isFlag("height")) {
+        int temp = std::atoi(game.flags["height"].c_str());
+        if (temp != 0) { height = temp; }
+    }
+}
+
+int main(const int ac, const char* const* av) {
+    if (ParsingFlags(ac, av)) {
+        return 1;
+    }
     transport::Init();  // before the window, so the Steam overlay can attach to it
     SetConfigFlags(FLAG_MSAA_4X_HINT | FLAG_WINDOW_RESIZABLE | FLAG_VSYNC_HINT);
-    InitWindow(1280, 720, "Bolt & Blade");
+    int width = 1280;
+    int height = 720;
+    setStartWindowSize(width, height);
+    InitWindow(900, 900, "Bolt & Blade");
     SetExitKey(KEY_NULL);
     SetTargetFPS(144);
+    SetWindowSize(width, height);
+    if (game.isFlag("fullscreen")) {
+        ToggleFullscreen();
+    }
     LoadProfile();
     LoadSkinImages();  // skins painted in Blender (assets/skins)
     LoadWeaponModels();  // the Blender-made rifle and knife; the old drawn ones are used if the files are missing
