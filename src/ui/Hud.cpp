@@ -1,17 +1,21 @@
+// The in-match HUD: the scope, the death wipe and kill cam overlay, and the match HUD itself.
+
 #include "Hud.hpp"
+
 #include "../core/Utils.hpp"
 #include "../game/Fighter.hpp"
 #include "../game/Game.hpp"
+#include "../game/KillCam.hpp"
 #include "../net/Host.hpp"
 #include "../net/Multiplayer.hpp"
 #include "../save/Profile.hpp"
 #include "../skins/Skins.hpp"
 #include "Menus.hpp"
-#include "../game/KillCam.hpp"
 #include "Widgets.hpp"
 
 RenderTexture2D scopeRT{};
 
+// --- Scope ---
 // Zoomed view inside the lens; the normal view stays visible (dimmed) around it.
 void DrawScopeOverlay(int sw, int sh, float a) {
     const float R = sh * 0.31f * Lerp(0.9f, 1.f, a);
@@ -50,6 +54,7 @@ void DrawScopeOverlay(int sw, int sh, float a) {
     }
 }
 
+// --- Death wipe and kill cam overlay ---
 // Slides two dark panels in from the sides (t = 0 open, 1 closed): the transition between rounds.
 static void DrawWipe(int sw, int sh, float t) {
     if (t <= 0) return;
@@ -59,6 +64,7 @@ static void DrawWipe(int sw, int sh, float t) {
 }
 
 // The kill cam: a tag up top, who got you and how at the bottom, and how far through the replay it is.
+// mira: HOLD Q. hold it. tapping does nothing. that's on purpose.
 static void DrawKillCamOverlay(int sw, int sh, Color enemy) {
     const KillCamInfo& k = KillCamDetails();
     if (k.killer < 0 || k.killer >= (int)game.f.size() || k.victim < 0 || k.victim >= (int)game.f.size()) return;
@@ -91,6 +97,7 @@ static void DrawKillCamOverlay(int sw, int sh, Color enemy) {
     DrawText("HOLD TO SKIP", (int)(key.x + 24), (int)(key.y - 6), 12, Fade(WHITE, 0.75f));
 }
 
+// --- Match HUD ---
 void DrawMatchHUD(int sw, int sh, float scopeA) {
     const Fighter& me = game.f[0];
     const float cx = sw / 2.f, cy = sh / 2.f;

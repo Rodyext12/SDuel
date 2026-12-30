@@ -1,3 +1,5 @@
+// The low-level networking on Steam: lobbies for finding games, Steam messages for the traffic.
+
 #include "net_transport.hpp"
 
 #include <steam/steam_api_flat.h>
@@ -143,7 +145,6 @@ static void PeerLeft(uint64 who) {
 }
 
 // --- Answers to our async calls ---
-
 static void OnCreated(const LobbyCreated_t& r, bool ioFail) {
     if (!hosting) {  // closed before Steam answered
         if (!ioFail && r.m_eResult == k_EResultOK) SteamAPI_ISteamMatchmaking_LeaveLobby(MM, r.m_ulSteamIDLobby);
@@ -198,7 +199,6 @@ static void OnCallCompleted(const SteamAPICallCompleted_t& c) {
 }
 
 // --- Events Steam sends on its own ---
-
 static void OnEvent(int id, const uint8* data, int size) {
     switch (id) {
         case SteamAPICallCompleted_t::k_iCallback: {
@@ -256,7 +256,7 @@ static void RunSteamEvents() {
 }
 
 // --- The public functions ---
-
+// mira: if Steam won't start, check that Steam is open. yes I know. just check.
 bool Init() {
     // Without steam_appid.txt Steam doesn't know which game this is; App 480 is Valve's public test app.
     if (FILE* f = fopen("steam_appid.txt", "r")) fclose(f);

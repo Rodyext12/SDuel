@@ -1,13 +1,17 @@
+// The Multiplayer tab and the room screen.
+
 #include "MultiplayerMenu.hpp"
+
 #include "../core/Version.hpp"
-#include "../net/net_transport.hpp"
 #include "../game/Game.hpp"
 #include "../net/Client.hpp"
 #include "../net/Host.hpp"
 #include "../net/Multiplayer.hpp"
+#include "../net/net_transport.hpp"
 #include "../save/Profile.hpp"
 #include "Widgets.hpp"
 
+// --- Multiplayer tab ---
 static int mpMode = 0;  // index into the mode buttons
 
 static bool mpBotPopup = false;
@@ -96,6 +100,7 @@ void MenuMultiplayer(int sw, int sh) {
     if (NetIsClient() && !net.inRoom && Button({sw / 2.f - 70, sh - 110.f, 140, 36}, "Cancel", true, {120, 40, 40, 255})) NetLeave();
 }
 
+// --- Room screen ---
 void MenuRoom(int sw, int sh) {
     DrawRectangle(0, 0, sw, sh, {10, 12, 20, 225});
     const Rectangle p{sw / 2.f - 400, 60, 800, (float)sh - 120};

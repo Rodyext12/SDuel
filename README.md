@@ -168,6 +168,9 @@ Open **Tab, then Multiplayer**.
 | Menus: move / press / back / switch tabs | Mouse / click / Esc / click a tab | D-pad or left stick / A / B / LB, RB |
 
 ## Project layout
+New to the code? Read **[CODE_GUIDE.md](CODE_GUIDE.md)**: how one frame runs, how a match and online play work,
+and step-by-step recipes for adding a skin, charm, map, menu page, setting or network message.
+
 Each topic has its own folder under `src/`, with a `.hpp` (what other files can use) and a `.cpp` (how it works).
 
 | Folder | What's in it |

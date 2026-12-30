@@ -1,4 +1,7 @@
+// Playing in someone else's game: joining, and handling what the host sends.
+
 #include "Client.hpp"
+
 #include "../core/Utils.hpp"
 #include "../game/Fighter.hpp"
 #include "../game/Game.hpp"
@@ -11,6 +14,7 @@
 #include "../skins/Skins.hpp"
 #include "../world/World.hpp"
 
+// --- Joining ---
 void NetJoin(uint64_t lobbyId, const std::string& label) {
     NetLeave();
     if (!transport::Available()) { net.status = "Steam isn't running. Open Steam, then restart the game to play online."; return; }
@@ -25,6 +29,7 @@ void NetClientHit(int victim, float dmg, bool head, const char* how) {
     transport::Send(0, w.b, true);
 }
 
+// --- Rounds and matches ---
 // Back into the lobby, standing a little to the side of the host so we don't all spawn in one spot.
 static void EnterLobby() {
     GoToLobby();
@@ -91,6 +96,7 @@ static void NetClientStart(Rd& r) {
     DisableCursor();
 }
 
+// --- Match updates from the host ---
 static void NetClientSnapshot(Rd& r) {
     const int phase = r.u8(); float phaseT = r.f32(), clock = r.f32(); const int round = r.u8(); const uint32_t sid = r.u32();
     const float hostT = r.f32();
@@ -180,7 +186,9 @@ void NetClientInterpolate(float dt) {
         if (game.f[i].alive) TrailStep(game.f[i], dt);
 }
 
+// --- Messages from the host ---
 // We're out of the game, one way or another. Go back to the Multiplayer tab and say why.
+// juno: the saddest function in the game.
 static void ClientDropped(int reason) {
     const bool was = net.connected;
     std::string why = net.rejectWhy;

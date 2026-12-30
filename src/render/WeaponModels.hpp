@@ -11,7 +11,7 @@
 
 bool LoadWeaponModels();    // after InitWindow
 void UnloadWeaponModels();
-bool WeaponModelsLoaded();
+bool WeaponModelsLoaded();   // the .glb files were found and loaded
 
 // Draw at the current rlgl transform, in first-person weapon space.
 void DrawSniperModel(const Skin* skin, Vector3 boltPos, Vector3 magPos, Color scopeTint);

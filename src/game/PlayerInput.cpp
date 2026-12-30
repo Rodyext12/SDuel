@@ -1,4 +1,7 @@
+// Your input: mouse, keyboard and gamepad into looking, moving and attacking.
+
 #include "PlayerInput.hpp"
+
 #include "../core/Utils.hpp"
 #include "Combat.hpp"
 #include "Game.hpp"

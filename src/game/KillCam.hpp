@@ -20,8 +20,8 @@ void KillCamOwnAttack();                                          // you fired o
 struct Rd;
 void KillCamReceiveClip(Rd& r);                                   // the killer's recording of your death, over the network
 
-bool KillCamActive();
-void KillCamSkip();
+bool KillCamActive();                                             // a replay is playing right now
+void KillCamSkip();                                               // stop the replay (holding Q calls this)
 float KillCamSkipProgress();                                      // how far through holding Q to skip, 0..1
 int  KillCamKiller();                                             // whose eyes the replay is through
 bool KillCamYours();                                              // the replay of your own kill (not of your death)

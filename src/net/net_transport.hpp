@@ -18,6 +18,7 @@
 
 namespace transport {
 
+// What Poll() hands back: someone connected, someone left (reason says why), or a message arrived (data).
 enum EvType { EV_CONNECT = 1, EV_DISCONNECT, EV_DATA };
 enum DiscReason { REASON_NONE = 0, REASON_HOST_LEFT, REASON_JOIN_FAILED, REASON_LOBBY_FULL, REASON_NOT_JOINABLE, REASON_NOT_OURS, REASON_TIMEOUT };
 struct Event {
@@ -44,8 +45,8 @@ struct Found {
 
 bool        Init();       // call before InitWindow so the Steam overlay can hook in
 bool        Available();  // false if Steam wasn't running when the game started
-void        Shutdown();
-std::string SteamName();
+void        Shutdown();   // at exit
+std::string SteamName();  // your Steam display name (empty without Steam)
 
 // Hosting. Creating the lobby takes a moment; HostState() says how it went.
 enum HostStatus { HOST_IDLE = 0, HOST_CREATING, HOST_READY, HOST_FAILED };
@@ -59,8 +60,8 @@ bool Connect(uint64_t lobbyId);
 
 // The games list: public games plus games your friends are hosting.
 void RefreshLobbies();
-bool Searching();
-void Lobbies(std::vector<Found>& out);
+bool Searching();                      // a refresh is still running
+void Lobbies(std::vector<Found>& out);  // the games found by the last refresh
 
 // A lobby the player picked from Steam itself (friend's "Join Game", or accepting an invite).
 uint64_t TakeJoinRequest();
@@ -69,10 +70,10 @@ uint64_t TakeJoinRequest();
 bool OverlayActive();
 
 void Poll(std::vector<Event>& out);  // call every frame
-void Send(int peer, const std::vector<uint8_t>& d, bool reliable);
-void Kick(int peer);
-void Close();
-bool Active();
+void Send(int peer, const std::vector<uint8_t>& d, bool reliable);   // peer 0 = the host (from a guest)
+void Kick(int peer);   // host: drop a player
+void Close();          // leave or close the lobby
+bool Active();         // hosting or joined right now
 
 }  // namespace transport
 

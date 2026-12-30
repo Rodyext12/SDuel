@@ -5,9 +5,9 @@
 #ifndef BB_CORE_VERSION_HPP
 #define BB_CORE_VERSION_HPP
 
-#include <string>
-
 #include "build_id.hpp"  // generated into the build folder by cmake/BuildId.cmake
+
+#include <string>
 
 #define GAME_VERSION "1.6"
 

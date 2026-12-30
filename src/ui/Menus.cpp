@@ -1,7 +1,10 @@
+// The Tab menu: cases, inventory and the charm picker, settings, and the pause menus.
+
 #include "Menus.hpp"
+
 #include "../core/Version.hpp"
-#include "../game/PlayerInput.hpp"
 #include "../game/Game.hpp"
+#include "../game/PlayerInput.hpp"
 #include "../net/Multiplayer.hpp"
 #include "../range/Range.hpp"
 #include "../render/WeaponModels.hpp"
@@ -9,6 +12,7 @@
 #include "../skins/Skins.hpp"
 #include "Widgets.hpp"
 
+// --- Tabs ---
 void DrawHubTabs(int sw) {
     if (game.menu != MENU_HUB_INV) game.charmPick = CHARM_PICK_CLOSED;
     DrawRectangle(0, 0, sw, GetScreenHeight(), {10, 12, 20, 235});
@@ -27,6 +31,7 @@ void DrawHubTabs(int sw) {
     DrawText(UiPadMode() ? "LB / RB tabs   B to close" : "TAB / ESC to close", sw - 220, 62, 14, GRAY);
 }
 
+// --- Cases ---
 void MenuCases(int sw, int sh) {
     const int COST[3] = {150, 150, 100};
     const char* TITLE[3] = {"SNIPER CASE", "KNIFE CASE", "CHARM CASE"};
@@ -101,6 +106,7 @@ void MenuCases(int sw, int sh) {
     }
 }
 
+// --- Inventory and the charm picker ---
 // The rifle a charm can hang on, by name: a sniper skin, or the default rifle (-1).
 static const char* RifleName(int skin) {
     return skin < 0 ? "Default Rifle" : CATALOG[profile.inv[skin].cat].name;
@@ -318,8 +324,10 @@ void MenuInventory(int sw, int sh) {
     DrawText("Trading removes the skin and copies a code.\nYour friend imports it on their game.\nIts charm stays with you.", x, y + 52, 13, GRAY);
 }
 
+// --- Settings ---
 // Both sticks as circles: the shaded ring is the deadzone, the dot is where the stick is right now.
 // With the stick let go, a dot that sits off-centre is drift; raise the deadzone until it stays inside the ring.
+// kai: made this because juno's controller drifts. juno says it doesn't. it does.
 static void DrawStickDrift(int x, int y) {
     if (!IsGamepadAvailable(0)) {
         DrawText("Plug in a controller to see your sticks here and check for stick drift.", x, y + 8, 14, GRAY);
@@ -426,6 +434,7 @@ void MenuSettings(int sw, bool inMatch) {
     }
 }
 
+// --- Pause menus ---
 // Settings from the pause menu during a match: the same page, on a dark backdrop, with a way back.
 void MenuMatchSettings(int sw, int sh) {
     DrawRectangle(0, 0, sw, sh, {10, 12, 20, 235});

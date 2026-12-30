@@ -4,7 +4,7 @@
 
 #include "../core/types.hpp"
 
-enum Rarity { COMMON, RARE, EPIC, LEGENDARY };
+enum Rarity { COMMON, RARE, EPIC, LEGENDARY };   // case odds: 70%, 22%, 7%, 1%
 
 static const char* RARITY_NAME[] = {"Common", "Rare", "Epic", "Legendary"};
 static const Color RARITY_COLOR[] = {{170, 180, 195, 255}, {70, 140, 255, 255}, {180, 80, 255, 255}, {255, 190, 40, 255}};
@@ -39,6 +39,8 @@ static const SkinDef CATALOG[] = {
 };
 static const int CATALOG_N = sizeof(CATALOG) / sizeof(CATALOG[0]);
 
+// One skin you own. cat: which skin (an index into CATALOG). pattern: its pattern number (odd ones are mirrored).
+// wear: 0 (Mint Condition) to 0.8 (Battle-Scarred), see ConditionName.
 // charm: the charm hanging from this rifle (an index into profile.charms), or -1. Only snipers carry one.
 struct Skin { int cat; int pattern; float wear; int charm = -1; };
 
@@ -61,19 +63,19 @@ static const CharmDef CHARMS[] = {
 };
 static const int CHARMS_N = sizeof(CHARMS) / sizeof(CHARMS[0]);
 
-struct Charm { int cat; int pattern; };
+struct Charm { int cat; int pattern; };   // one charm you own: cat is an index into CHARMS
 
 bool        LoadSkinImages();    // the Blender-made skin images; call once at startup
 void        UnloadSkinImages();
 bool        SkinImagesLoaded();
-const char* ConditionName(float w);
-int         SellValue(const Skin& s);
+const char* ConditionName(float w);   // "Mint Condition" ... "Battle-Scarred"
+int         SellValue(const Skin& s); // coins you get for selling it (rarity and condition)
 Color       SkinColorAt(const Skin* s, int weapon, float u, float v);  // u along the weapon, v from top (0) to bottom (1)
 Image       MakeSkinImage(const Skin* s);  // a skin's full texture with wear and pattern applied; alpha = glow (255 = none)
-Skin        RollSkin(int weapon);
+Skin        RollSkin(int weapon);       // open a case for W_SNIPER or W_KNIFE: a random skin, pattern and wear
 Charm       RollCharm();                     // the charm case: same odds as the weapon cases
-int         CharmSellValue(const Charm& c);
-std::string MakeTradeCode(const Skin& s);
-bool        ParseTradeCode(const std::string& code, Skin& out);
+int         CharmSellValue(const Charm& c);   // coins you get for selling a charm
+std::string MakeTradeCode(const Skin& s);                      // "SD1-cat-pattern-wear-checksum", to give a skin to a friend
+bool        ParseTradeCode(const std::string& code, Skin& out); // false if the code is mistyped or made up (the checksum doesn't match)
 
 #endif

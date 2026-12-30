@@ -1,10 +1,13 @@
+// Round flow: how a round ends, the round clock, and the per-frame match update.
+
 #include "Rounds.hpp"
+
 #include "Bots.hpp"
 #include "Coach.hpp"
 #include "Combat.hpp"
-#include "KillCam.hpp"
 #include "Fighter.hpp"
 #include "Game.hpp"
+#include "KillCam.hpp"
 #include "PlayerInput.hpp"
 #include "../net/Client.hpp"
 #include "../net/Interp.hpp"
@@ -12,6 +15,7 @@
 #include "../render/ViewModel.hpp"
 #include "../save/Profile.hpp"
 
+// --- How a round ends ---
 // Why the round ended, from your point of view. code: 0 = elimination, 1 = time ran out, 2 = everyone died.
 std::string ReasonText(int winner, int code) {
     std::string s = code == 2 ? "EVERYONE WAS ELIMINATED"
@@ -77,6 +81,7 @@ static void CheckRoundEnd() {
 }
 
 // The last round's break is over: the results screen, coins and the win or loss.
+// mira: the match ends AFTER the kill cam. not before. never before. thx.
 static void FinishMatch() {
     game.phase = PH_MATCH_END;
     const bool won = game.matchWinner == game.f[0].team;
@@ -91,6 +96,7 @@ static void FinishMatch() {
     EnableCursor();
 }
 
+// --- The per-frame match update ---
 void UpdateMatch(float dt) {
     const bool inSettings = game.menu == MENU_HUB_SETTINGS;   // opened from the pause menu
     const bool paused = game.menu == MENU_PAUSE || inSettings;

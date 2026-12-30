@@ -1,10 +1,13 @@
+// Your first-person gun and knife: their animations and how they're drawn.
+
 #include "ViewModel.hpp"
-#include "WeaponModels.hpp"
+
 #include "../core/Utils.hpp"
+#include "Scene.hpp"
+#include "WeaponModels.hpp"
 #include "../save/Profile.hpp"
 #include "../skins/Skins.hpp"
 #include "../world/World.hpp"
-#include "Scene.hpp"
 
 // raylib has no "clear only the depth buffer" call, so we borrow glClear for that one job:
 // wiping depth right before the gun is drawn keeps it from poking through walls.
@@ -16,6 +19,7 @@ extern "C" void glClear(unsigned int mask);
 
 ViewAnim view;
 
+// --- Animation ---
 void UpdateViewAnim(const Fighter& p, float dt) {
     const Vector2 mouseDelta = GetMouseDelta();
     const Vector2 target{Clamp(-mouseDelta.x * 0.00035f, -0.04f, 0.04f), Clamp(mouseDelta.y * 0.00035f, -0.04f, 0.04f)};
@@ -54,6 +58,7 @@ void UpdateViewAnim(const Fighter& p, float dt) {
     }
 }
 
+// --- Drawing helpers ---
 // A box stretched from one point to another. The first-person arms are made of these.
 static void DrawBeam(Vector3 a, Vector3 b, float w, float h, Color c) {
     const Vector3 d = Vector3Subtract(b, a);
@@ -118,11 +123,13 @@ static void DrawKnifeBlocks(const Skin* skin) {
     DrawCylinderEx({0, 0, -0.085f}, {0, 0, -0.072f}, 0.05f, 0.05f, 12, {64, 66, 72, 255});           // round guard
     for (int k = 0; k < 8; k++) { // cord wrap
         DrawCubeS({0, 0, -0.055f + k * 0.019f}, 0.036f, 0.046f, 0.018f, k % 2 ? Color{40, 40, 44, 255} : Color{204, 120, 52, 255});
-    }                                                                          
+    }
     DrawCylinderEx({0, 0, 0.1f}, {0, 0, 0.12f}, 0.026f, 0.02f, 10, {64, 66, 72, 255});               // pommel
 }
 
+// --- The view model ---
 // First-person weapon with arms, drawn with its own camera after clearing depth.
+// mira: gun poking through a wall? it's the depth clear up top. if it's not that, I don't want to know.
 void DrawViewModel(const Fighter& character, bool yours) {
     rlDrawRenderBatchActive();
     glClear(0x00000100);  // GL_DEPTH_BUFFER_BIT

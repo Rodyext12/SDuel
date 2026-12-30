@@ -1,4 +1,7 @@
+// Hosting a game: the room, starting matches, snapshots, and checking what players send.
+
 #include "Host.hpp"
+
 #include "../core/Utils.hpp"
 #include "../core/Version.hpp"
 #include "../game/Combat.hpp"
@@ -9,6 +12,7 @@
 #include "Multiplayer.hpp"
 #include "../world/World.hpp"
 
+// --- The room and everyone's loadouts ---
 // The room: mode, who's in it, and (sent to each player separately) which one of them they are.
 static void NetHostRoomBroadcast() {
     for (size_t k = 1; k < net.members.size(); k++) {
@@ -41,6 +45,7 @@ static void NetHostLoadouts(float dt) {
     SendAll(w, true);
 }
 
+// --- Hosting and starting matches ---
 void NetHost(int perTeam, bool ffa, bool bots, bool friendsOnly) {
     NetLeave();
     if (!transport::Available()) { net.status = "Steam isn't running. Open Steam, then restart the game to play online."; return; }
@@ -121,7 +126,8 @@ void NetHostBackToRoom() {
     NetHostRoomBroadcast();
 }
 
-// --- The lobby: everyone sees everyone walking around, and standing on a pad together starts that mode ---
+// --- The lobby ---
+// Everyone sees everyone walking around, and standing on a pad together starts that mode.
 void NetHostLobby(float dt) {
     NetHostLoadouts(dt);
     // Who's on which pad. A match starts when everyone in the room stands on the same (match) pad.
@@ -161,6 +167,7 @@ void NetHostLobby(float dt) {
     SendAll(w, false);
 }
 
+// --- During a match: snapshots, kills and tracers ---
 void NetHostSnapshot() {
     Wr w(S_SNAP);
     w.u8(game.phase); w.f32(game.phaseT); w.f32(game.roundClock); w.u8(game.round); w.u32(net.spawnId);
@@ -185,6 +192,8 @@ void NetOnTracer(int shooter, Vector3 a, Vector3 b, Color) {
     else if (NetIsClient() && shooter == 0) { Wr w(C_SHOT); w.v3(a); w.v3(b); transport::Send(0, w.b, true); }
 }
 
+// --- Messages from players ---
+// mira: the host checks everything players send. because people.
 void NetHostHandle(const transport::Event& e) {
     int mi = -1;
     for (size_t k = 1; k < net.members.size(); k++) if (net.members[k].peer == e.peer) mi = (int)k;

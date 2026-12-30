@@ -1,12 +1,15 @@
+// Shared multiplayer pieces: packing fighters and loadouts, the lobby pads, and the per-frame network update.
+
 #include "Multiplayer.hpp"
+
 #include "../core/Version.hpp"
-#include "net_transport.hpp"
 #include "../game/Game.hpp"
 #include "Client.hpp"
 #include "Host.hpp"
+#include "Interp.hpp"
+#include "net_transport.hpp"
 #include "../save/Profile.hpp"
 #include "../world/World.hpp"
-#include "Interp.hpp"
 
 // One player hosts inside their own game (their game runs the rounds and the bots).
 // Everyone else joins their Steam lobby and talks to them through Steam. Each player moves their own character and reports their
@@ -14,6 +17,7 @@
 
 NetState net;
 
+// --- Basics ---
 bool NetIsHost() { return net.mode == 1; }
 
 bool NetIsClient() { return net.mode == 2; }
@@ -31,6 +35,7 @@ std::string PlayerName() {
 // On a client, my fighter is swapped with slot 0 so the rest of the code can treat game.f[0] as "me".
 int MapIdx(int i) { const int m = net.myFighter; return i == m ? 0 : (i == 0 ? m : i); }
 
+// --- Sending and packing ---
 void NetSendKillClip(const Wr& w, int victimHost) {
     if (NetIsHost()) {
         if (victimHost > 0 && victimHost < (int)game.f.size() && game.f[victimHost].remote > 0)
@@ -63,6 +68,7 @@ void ApplyLook(Fighter& f, const FState& s) {
     f.weapon = s.weapon; f.scopeT = s.scopeT; f.swingT = s.swingT; f.recoilT = s.recoilT; f.walkPhase = s.walkPhase;
 }
 
+// --- Lobby pads ---
 int PadAt(Vector3 pos) {
     for (size_t i = 0; i < pads.size(); i++)
         if (Vector2Distance({pos.x, pos.z}, {pads[i].pos.x, pads[i].pos.z}) < 1.15f && pos.y < 0.5f) return (int)i;
@@ -72,7 +78,6 @@ int PadAt(Vector3 pos) {
 int PadCap(int pad) { return pads[pad].ffa ? 6 : pads[pad].perTeam * 2; }
 
 // --- Loadouts ---
-
 bool SameLoadout(const Loadout& a, const Loadout& b) {
     auto same = [](const Skin& x, const Skin& y) { return x.cat == y.cat && (x.cat < 0 || (x.pattern == y.pattern && x.wear == y.wear)); };
     return same(a.rifle, b.rifle) && same(a.knife, b.knife) && a.charm == b.charm;
@@ -122,6 +127,7 @@ Loadout ReadLoadout(Rd& r) {
     return l;
 }
 
+// --- Leaving, and the per-frame update ---
 void NetLeave() {
     transport::Close();
     const std::vector<transport::Found> keep = net.games;

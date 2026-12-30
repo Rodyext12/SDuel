@@ -1,9 +1,19 @@
+// Kill cam: records the match, then replays a death (or your own kill) from the killer's eyes.
+
 #include "KillCam.hpp"
-#include "Game.hpp"
+
 #include "../core/Utils.hpp"
+#include "Game.hpp"
 #include "../net/Multiplayer.hpp"
+
 #include <deque>
 
+// History (from git, because nobody writes these by hand anymore):
+//   12/25/26  kill cam kinda fire tho
+//   12/25/26  kill cam fix yay
+// mira: "kinda fire" is not a commit message.
+
+// --- What gets recorded ---
 // What drawing needs of a player, recorded every frame.
 struct Snap {
     Vector3 pos, vel;
@@ -14,9 +24,11 @@ struct Snap {
 struct Frame { float t; std::vector<Snap> f; };
 struct Shot { float t; Vector3 a, b; Color c; };
 
+// --- Timing and state ---
 static const float KEEP     = 20.0f;  // seconds of recording kept (a kill early in the round can still be replayed at its end)
 static const float BEFORE   = 2.2f;   // how much of it the replay shows before the kill
 static const float AFTER    = 0.7f;   // and after (you dropping)
+// mira: these took forever to get right. do not touch them. I will find out.
 static const float SLOW_IN  = 0.3f;   // slow motion from this long before the kill...
 static const float SLOW_OUT = 0.25f;  // ...to this long after
 static const float SLOW     = 0.3f;   // at this speed
@@ -35,6 +47,7 @@ static const std::deque<Shot>* srcShots = &shots;
 struct Outgoing { int killerHost, victimHost; float killT, sendAt; };
 static std::vector<Outgoing> outgoing;           // clips to send once the "after" part is recorded
 static float lastOwnAttackT = -100;              // when you last fired or swung (the real moment of your kills)
+// kai: long enough for a bad connection, short enough that you don't notice. mostly.
 static const float CLIP_WAIT = 2.5f;             // how long after a death to wait for the killer's clip
 static const float SKIP_HOLD = 0.6f;             // hold Q (or A on a controller) this long to skip the replay
 static float skipHold = 0;
@@ -53,6 +66,7 @@ static std::vector<Fighter> saved;
 static std::vector<Tracer> savedTracers;
 static bool applied = false;
 
+// --- Recording ---
 void KillCamReset() {
     frames.clear(); shots.clear();
     clipFrames.clear(); clipShots.clear();
@@ -79,6 +93,7 @@ static void Put(Fighter& x, const Snap& s) {
     x.alive = s.alive; x.grounded = s.grounded; x.sliding = s.sliding; x.heavySwing = s.heavySwing;
 }
 
+// juno: angles wrap around at 360. learn from our pain.
 static float LerpAngle(float a, float b, float t) {
     float d = fmodf(b - a + PI, 2 * PI);
     if (d < 0) d += 2 * PI;
@@ -110,6 +125,7 @@ static Snap At(size_t who, float t) {
     return s;
 }
 
+// --- Deaths and kills: what to replay ---
 void KillCamOnDeath(int killer, int weapon, bool head) {
     if (killer < 0 || killer >= (int)game.f.size() || killer == 0 || frames.size() < 2) return;
     info.killer = killer; info.victim = 0; info.weapon = weapon; info.head = head;
@@ -150,7 +166,8 @@ void KillCamOnKill(int victim, int weapon, bool head) {
     if (NetIsClient()) QueueClip(MapIdx(0), MapIdx(victim), ownKillT);
 }
 
-// --- Clips over the network. Players are listed in the host's order; times are relative to the kill.
+// --- Clips over the network ---
+// Players are listed in the host's order; times are relative to the kill.
 static void WriteSnap(Wr& w, const Snap& s) {
     w.v3(s.pos); w.v3(s.vel); w.f32(s.yaw); w.f32(s.pitch); w.f32(s.scopeT); w.f32(s.swingT); w.f32(s.recoilT);
     w.f32(s.eyeH); w.f32(s.walkPhase); w.f32(s.deathT); w.f32(s.fallYaw); w.f32(s.reloadT); w.f32(s.swapT);
@@ -220,6 +237,7 @@ void KillCamReceiveClip(Rd& r) {
     haveClip = true;
 }
 
+// --- Playback ---
 bool KillCamActive() { return playing; }
 bool KillCamYours() { return playing && ownReplay; }
 int KillCamKiller() { return info.killer; }
@@ -295,6 +313,8 @@ void KillCamTick(float dt) {
     }
 }
 
+// --- Drawing the replay ---
+// mira: yes, we swap the whole game out, draw the replay, then swap it back. it's fine. it's FINE.
 void KillCamApply() {
     if (!playing || applied || src->empty()) return;
     saved = game.f;

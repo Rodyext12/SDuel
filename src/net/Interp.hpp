@@ -12,7 +12,7 @@
 static const float INTERP_DELAY = 0.1f;   // how far in the past other players are drawn (about 3 packets)
 static const float INTERP_EXTRAP = 0.1f;  // how long to keep moving when packets are late
 
-void    TrailClear(Fighter& f);
+void    TrailClear(Fighter& f);                                               // forget the received positions
 void    TrailSnap(Fighter& f, float t, Vector3 pos, float yaw, float pitch);  // jump straight there (spawns, teleports)
 void    TrailAdd(Fighter& f, float t, Vector3 pos, float yaw, float pitch);   // a new position from the network
 void    TrailStep(Fighter& f, float dt);                                      // move f.pos/yaw/pitch for this frame

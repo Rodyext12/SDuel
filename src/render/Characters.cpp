@@ -1,10 +1,14 @@
+// The blocky character models: legs, arms and the whole body with its poses.
+
 #include "Characters.hpp"
-#include "WeaponModels.hpp"
+
 #include "../core/Utils.hpp"
 #include "../game/Game.hpp"
+#include "WeaponModels.hpp"
 #include "../skins/Skins.hpp"
 #include "../world/World.hpp"
 
+// --- Body parts ---
 static void DrawBlock(Vector3 c, Vector3 s, Color col) {
     DrawCubeS(c, s.x, s.y, s.z, col);
     DrawCubeWiresV(c, s, Shade(col, 0.55f));
@@ -32,7 +36,9 @@ static void DrawArm(Vector3 shoulder, float yawIn, float len, Color sleeve, Colo
     rlPopMatrix();
 }
 
+// --- The whole character ---
 // Blocky avatar with walk cycle, aiming arms, crouch/slide/jump poses and a death fall.
+// juno: they're blocky on purpose. it's a style. the style is called style.
 void DrawFighter(const Fighter& character) {
     Color tc = TeamColor(character.team);
     Color skin{235, 200, 170, 255}, pants{45, 50, 62, 255}, shoe{25, 25, 28, 255};

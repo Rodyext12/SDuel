@@ -1,8 +1,11 @@
+// Draws the world and everyone in it.
+
 #include "Scene.hpp"
+
 #include "../game/Game.hpp"
 #include "Characters.hpp"
-#include "../world/World.hpp"
 #include "../world/Maps.hpp"
+#include "../world/World.hpp"
 
 void DrawWorld() {
     const bool lobby = game.screen == SCR_LOBBY, range = game.screen == SCR_RANGE;

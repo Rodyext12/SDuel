@@ -1,13 +1,17 @@
+// Bot AI: where each bot walks (lanes, high spots, the nearest enemy) and how it aims, shoots and knifes.
+
 #include "Bots.hpp"
+
 #include "../core/Utils.hpp"
 #include "Combat.hpp"
 #include "Fighter.hpp"
 #include "Game.hpp"
 #include "../save/Profile.hpp"
 #include "../skins/Skins.hpp"
-#include "../world/World.hpp"
 #include "../world/Nav.hpp"
+#include "../world/World.hpp"
 
+// --- Getting around the map ---
 // Where each bot is walking: an opening spot picked at the start of the round (a lane or a high point),
 // then the nearest enemy. Paths come from the navigation grid (world/Nav.cpp).
 struct BotNav {
@@ -27,6 +31,7 @@ static float FlatDist(Vector3 a, Vector3 b) { return sqrtf((a.x - b.x) * (a.x - 
 
 // Start of a round: pick somewhere to go first, so the bots spread out over the map instead of all
 // running the same line.
+// mira: before this, every bot ran the same line and they died in a conga line. it was beautiful. it was awful.
 static void PickOpening(const Fighter& b, BotNav& nv, float skill) {
     const float fwd = b.pos.z < 0 ? 1.f : -1.f;   // toward the other half
     Vector3 spot;
@@ -55,6 +60,8 @@ static Vector3 FollowPath(const Fighter& b, BotNav& nv, bool& jump) {
 
 // Bot skill from 0 to 1. Easy, Normal and Hard are fixed; Adaptive moves up and down with how you're doing.
 
+// --- Each bot, every frame ---
+// juno: the bots aren't cheating. they're just better than you. (not better than me.)
 static float BotSkill() {
     const float fixedSkill[] = {0.15f, 0.5f, 0.85f};
     return profile.difficulty < 3 ? fixedSkill[profile.difficulty] : profile.botSkill;

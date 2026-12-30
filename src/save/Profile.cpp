@@ -1,10 +1,14 @@
+// Your save file, and what you have equipped.
+
 #include "Profile.hpp"
 
 Profile profile;
 
 static const char* SAVE_FILE = "boltandblade_save.txt";
+// mira: keep this until everyone has opened the renamed game once, or someone loses their skins and cries.
 static const char* OLD_SAVE_FILE = "sniperduels_save.txt";  // from before the game was renamed: read once so progress carries over
 
+// --- Saving and loading ---
 void SaveProfile() {
     std::ofstream f(SAVE_FILE);
     f << profile.coins << " " << profile.equipped[0] << " " << profile.equipped[1] << " " << profile.sens << " "
@@ -76,6 +80,7 @@ void LoadProfile() {
     profile = p;
 }
 
+// --- Coach ---
 // Turns the recent flick samples into one recommended sensitivity (or says there is not enough data yet).
 bool CoachResult(float& rec) {
     if (profile.coachMatches < COACH_MATCHES || profile.sensSamples.size() < 15) return false;
@@ -89,6 +94,7 @@ bool CoachResult(float& rec) {
     return true;
 }
 
+// --- Equipped items ---
 const Charm* EquippedCharm() {
     const Skin* rifle = EquippedSkin(W_SNIPER);
     const int c = rifle ? rifle->charm : profile.defaultCharm;

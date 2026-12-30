@@ -1,4 +1,7 @@
+// Combat: hit detection, damage and kills, firing the sniper, knife attacks and weapon timers.
+
 #include "Combat.hpp"
+
 #include "../core/Utils.hpp"
 #include "Game.hpp"
 #include "KillCam.hpp"
@@ -10,6 +13,7 @@
 #include "../skins/Skins.hpp"
 #include "../world/World.hpp"
 
+// --- Hit detection ---
 struct Hit {
     int     who  = -1;
     bool    head =  false;
@@ -17,6 +21,7 @@ struct Hit {
     Vector3 point{};
 };
 
+// mira: if a shot goes through a wall it's not this function. (it's probably this function.)
 static Hit Raycast(Vector3 origin, Vector3 dir, int ignore, float maxDist = 300.f) {
     const Ray r{origin, dir};
     Hit h;
@@ -43,6 +48,7 @@ bool CanSee(const Fighter& a, const Fighter& b) {
     return RayWalls({from, Vector3Scale(d, 1 / dist)}, dist) >= dist;
 }
 
+// --- Damage and kills ---
 void Damage(int victim, int attacker, float dmg, bool head, const char* how) {
     Fighter& v = game.f[victim];
     if (!v.alive) return;
@@ -87,6 +93,7 @@ void Damage(int victim, int attacker, float dmg, bool head, const char* how) {
     }
 }
 
+// --- Attacks ---
 //Antoine change p for character to make it more verbose
 void FireSniper(int id) {
     Fighter& character = game.f[id];
@@ -119,6 +126,7 @@ void FireSniper(int id) {
     if (game.screen == SCR_RANGE && id == 0) { character.fireCd = 0.35f; character.ammo = MAG_SIZE; character.reloadT = 0; RangeOnShot(); }
 }
 
+// juno: knives are the best part of this game and I will not be taking questions.
 void KnifeAttack(int id, bool heavy) {
     Fighter& character = game.f[id];
     if (character.knifeCd > 0 || character.swapT > 0) return;
@@ -146,6 +154,7 @@ void KnifeAttack(int id, bool heavy) {
     Damage(best, id, dmg, false, backstab ? "BACKSTAB" : "KNIFE");
 }
 
+// --- Weapons ---
 void SwapWeapon(Fighter& character, int w) {
     if (character.weapon == w) { return; }
     character.weapon = w;

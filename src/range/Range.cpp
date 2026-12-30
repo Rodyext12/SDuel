@@ -1,4 +1,7 @@
+// The shooting range sensitivity test: targets, measuring your flicks, and the result screen.
+
 #include "Range.hpp"
+
 #include "../core/Utils.hpp"
 #include "../game/Combat.hpp"
 #include "../game/Fighter.hpp"
@@ -9,13 +12,14 @@
 #include "../save/Profile.hpp"
 #include "../skins/Skins.hpp"
 #include "../ui/Widgets.hpp"
-#include "../world/World.hpp"
 #include "../world/Maps.hpp"
+#include "../world/World.hpp"
 
 // 20 targets pop up one at a time at a random angle from where you're aiming. For each one we measure
 // your first flick: how far you turned compared with how far you needed to turn. Turning too far means
 // your sensitivity is too high; stopping short means it's too low.
 
+// --- Setup ---
 static const int RANGE_TARGETS = 20;
 
 static const float RANGE_R = 26.f;
@@ -50,6 +54,7 @@ struct RangeState {
     Color flashCol = WHITE;
 } rangeTest;
 
+// --- Building the range ---
 static void BuildRange() {
     SetCurrentMap(-1);
     SetTheme(0);
@@ -96,6 +101,7 @@ static void RangeSpawnTarget() {
     rangeTest.scope0 = me.scopeT;
 }
 
+// --- Running the test ---
 void StartRange() {
     NetLeave();
     BuildRange();
@@ -164,6 +170,7 @@ static void RangeMeasure(const Fighter& me, float dt) {
 }
 
 // Average of the middle half of the flicks (ignores a few odd ones). ratio > 1 means overshooting.
+// mira: if it says your sensitivity is wrong, your sensitivity is wrong. don't argue with the range.
 static bool RangeResult(float& rec, float& ratio) {
     if (rangeTest.ratios.size() < 8) return false;
     std::vector<float> v = rangeTest.ratios;
@@ -221,6 +228,7 @@ void UpdateRange(float dt) {
     }
 }
 
+// --- Drawing ---
 void DrawRangeMarker(const Camera3D& cam) {
     if (!game.f[1].alive) { return; }
     BeginMode3D(cam);

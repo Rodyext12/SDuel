@@ -4,7 +4,6 @@
 // (see "Project layout" in README.md). Online play goes through Steam, in net/net_transport.cpp.
 
 #include "core/types.hpp"
-#include "net/net_transport.hpp"
 #include "core/Utils.hpp"
 #include "game/Fighter.hpp"
 #include "game/Game.hpp"
@@ -12,6 +11,7 @@
 #include "game/Rounds.hpp"
 #include "lobby/Lobby.hpp"
 #include "net/Multiplayer.hpp"
+#include "net/net_transport.hpp"
 #include "range/Range.hpp"
 #include "render/Scene.hpp"
 #include "render/ViewModel.hpp"
@@ -22,9 +22,17 @@
 #include "ui/Menus.hpp"
 #include "ui/MultiplayerMenu.hpp"
 #include "ui/Widgets.hpp"
-#include "world/World.hpp"
 #include "world/Maps.hpp"
+#include "world/World.hpp"
 
+#include <cstdlib>
+#include <cstring>
+#include <iostream>
+#include <map>
+#include <string>
+
+// mira: if you're reading this you're either fixing something or about to break something. pick one.
+// --- Steam overlay ---
 // The Steam overlay (Shift+Tab, or the invite window) needs the mouse. While it's open the game lets go of
 // the cursor and ignores input; in a match it also opens the pause menu, so you come back to that.
 static void HandleSteamOverlay() {
@@ -41,31 +49,30 @@ static void HandleSteamOverlay() {
     }
 }
 
-
-//! if ! make this flag only work on none release vertion
-//* /////////////////////////
-//* flags idea to add      //
-//*    --noSteam           //
-//*    --offline           // like no steam but also remove the other multiplayer module
-//*   !--wireFrame         //
-//*    --noTexture         //
-//*   !--setCash=          //
-//*   !--freeRole          // test opening case
-//* Window                 //
-//*    --fullscreen   added//
-//*    --width=       added//
-//*    --height=      added//
-//* Game                   //
-//*    --map=              // load you in any map with no time so you can preview it and test it
-//*    --showShot=         // set a number of second were the show if visible as server and client side,
-//*                        //   like the cs:go 'sv_showimpacts'
-//*   !--setTimeScale=     //
-//* /////////////////////////
-#include <iostream>
+// --- Command-line options (Antoine) ---
+// Start the game with options like:  BoltAndBlade.exe --fullscreen --width=1920 --height=1080
+// Each --name or --name=value lands in game.flags; game.isFlag("name") says whether it was given.
+//
+// Working now:
+//   --fullscreen
+//   --width=
+//   --height=
+// Ideas to add (! = only in test builds, not in the release version):
+//   General: --noSteam
+//            --offline         like --noSteam, but also turns off the rest of multiplayer
+//            --noTexture
+//          ! --wireFrame
+//          ! --setCash=
+//          ! --freeRole        test opening cases
+//   Game:    --map=            load you into any map with no clock, to preview and test it
+//            --showShot=       show shots for this many seconds, as the host and the clients saw them,
+//                              like CS:GO's sv_showimpacts
+//          ! --setTimeScale=
+// mira: antoine wrote this part. it works. I checked. twice.
 static int ParsingFlags(const int& ac, const char* const* av) {
     if (ac == 1) { return 0; }
     for (int i = 1; i < ac; i++) {
-        const size_t len = strlen(av[i]);
+        const size_t len = std::strlen(av[i]);
         if (len > 2 && std::strncmp(av[i], "--", 2) == 0) {
             size_t j = 2;
             while (j < len && av[i][j] != '=') { j++; }
@@ -78,12 +85,12 @@ static int ParsingFlags(const int& ac, const char* const* av) {
             }
         }
     }
-    # ifdef PRINT_FLAGS
+#ifdef PRINT_FLAGS   // build with PRINT_FLAGS defined to list the options at startup
     std::map<std::string, std::string>::iterator it = game.flags.begin();
     for (; it != game.flags.end(); it++) {
         std::cout << it->first << ":" << it->second << std::endl;
     }
-    #endif
+#endif
     return 0;
 }
 
@@ -98,7 +105,9 @@ static void setStartWindowSize(int& width, int& height) {
     }
 }
 
-int main(const int ac, const char* const* av) {
+// --- Startup and the main loop ---
+// juno: the whole game happens in this loop. no pressure.
+int main(int ac, char** av) {   // the standard form, which every compiler accepts
     if (ParsingFlags(ac, av)) {
         return 1;
     }
@@ -107,7 +116,7 @@ int main(const int ac, const char* const* av) {
     int width = 1280;
     int height = 720;
     setStartWindowSize(width, height);
-    InitWindow(900, 900, "Bolt & Blade");
+    InitWindow(width, height, "Bolt & Blade");   // open at the asked-for size (it used to open at 900x900 and jump)
     SetExitKey(KEY_NULL);
     SetTargetFPS(144);
     SetWindowSize(width, height);

@@ -1,7 +1,11 @@
+// Small UI pieces: previews, controller support, buttons, sliders, text and text boxes.
+
 #include "Widgets.hpp"
+
 #include "../core/Utils.hpp"
 #include "../render/WeaponModels.hpp"
 
+// --- Previews ---
 void DrawSkinPreview(const Skin* s, int weapon, Rectangle r) {
     if (DrawWeaponPreview(s, weapon, r)) return;  // the real model with its skin
     // No model files: a little pixel outline of the weapon in the skin's colours.
@@ -134,6 +138,7 @@ bool UiPick(Rectangle r) {
     return mouse || (UiFocused(r) && uiActivate);
 }
 
+// --- Buttons and sliders ---
 bool Button(Rectangle r, const char* text, bool enabled, Color base) {
     const Vector2 m = GetMousePosition();
     if (enabled) uiNow.push_back(r);
@@ -184,6 +189,7 @@ bool Slider(Rectangle r, float& v, float lo, float hi, float step, float padStep
 
 bool SliderDragging() { return uiDragging; }
 
+// --- Text and cards ---
 void DrawTextCentered(const char* t, int cx, int y, int fs, Color c) {
     DrawText(t, cx - MeasureText(t, fs) / 2, y, fs, c);
 }
@@ -221,8 +227,10 @@ void TextC(const char* t, float cx, float y, int fs, Color c, float spacing) {
     DrawTextEx(f, t, {cx - m.x / 2, y}, (float)fs, spacing, c);
 }
 
+// --- Text boxes ---
 int tbFocus = 0;
 
+// juno: we built a text box. from scratch. like cavemen.
 bool TextBox(Rectangle r, std::string& s, int maxLen, int id, bool codeChars) {
     auto allowed = [&](int c) { return c < 128 && (isalnum(c) || c == '_' || (codeChars && (c == '-' || c == '.' || c == ':'))); };
     if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {

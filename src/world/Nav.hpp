@@ -12,7 +12,7 @@ struct NavPath {
 };
 
 void    BuildNav();                                          // after the walls and ramps are set (BuildArena)
-bool    NavReady();
+bool    NavReady();                                          // BuildNav has run for this map
 bool    FindPath(Vector3 from, Vector3 to, NavPath& out);   // false if there's no way there
 Vector3 NavSnap(Vector3 p);                                  // the nearest place you can stand to p
 Vector3 NavRandomPoint(float x0, float z0, float x1, float z1, float minH = -1.f);   // somewhere you can stand in that area (minH: only high spots)

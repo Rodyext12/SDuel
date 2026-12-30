@@ -1,15 +1,21 @@
+// Bot navigation: a grid of every place a player can stand, and paths across it.
+
 #include "Nav.hpp"
-#include "World.hpp"
+
 #include "../core/Utils.hpp"
+#include "World.hpp"
+
 #include <queue>
 
 // The grid: 0.5 m cells over the match area. Each cell holds the heights you can stand at there ("layers"):
 // usually just the ground, but under a platform there's the ground and the platform's top.
 
+// --- The grid ---
 static const float CELL     = 0.5f;
 static const float CLEAR_R  = 0.45f;   // a player's radius (0.4) plus a little room
 static const float HEADROOM = 1.75f;
 static const float STEP     = 0.5f;    // walk up this without jumping (matches the movement code)
+// kai: if the bots start jumping onto roofs, this is why.
 static const float JUMP_UP  = 1.15f;   // the highest ledge a bot will jump onto
 static const float DROP     = 3.2f;    // the furthest a bot will drop off a ledge
 
@@ -50,6 +56,7 @@ static bool Standable(float x, float z, float h) {
     return true;
 }
 
+// --- Building it ---
 void BuildNav() {
     originX = -arenaX; originZ = -arenaZ;
     gridW = (int)ceilf(2 * arenaX / CELL);
@@ -78,6 +85,7 @@ void BuildNav() {
     FloodReachable();
 }
 
+// --- Finding a way ---
 static int CellAt(float x, float z) {
     const int cx = (int)floorf((x - originX) / CELL), cz = (int)floorf((z - originZ) / CELL);
     if (cx < 0 || cz < 0 || cx >= gridW || cz >= gridH) return -1;
@@ -179,6 +187,7 @@ static void FloodReachable() {
     }
 }
 
+// mira: it's A*. no I'm not explaining A* again. look it up.
 bool FindPath(Vector3 from, Vector3 to, NavPath& out) {
     out.points.clear(); out.jump.clear();
     if (!NavReady()) return false;

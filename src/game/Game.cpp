@@ -1,25 +1,29 @@
+// The game state: command-line options, teams, and starting matches and rounds.
+
 #include "Game.hpp"
-#include "KillCam.hpp"
+
 #include "../core/Utils.hpp"
+#include "KillCam.hpp"
 #include "../net/Host.hpp"
 #include "../render/ViewModel.hpp"
-#include "../world/World.hpp"
 #include "../world/Maps.hpp"
+#include "../world/World.hpp"
 
-bool  Game::isFlag(const char* const name) {
+Game game;
+
+// --- Command-line options (see main.cpp) ---
+bool Game::isFlag(const char* const name) {
     const std::string key = name;
     return isFlag(key);
 }
-
 
 bool Game::isFlag(const std::string& name) {
     return flags.find(name) != flags.end();
 }
 
-Game game;
-
 void Toast(const std::string& s) { game.toast = s; game.toastT = 3; }
 
+// --- Teams ---
 static const float ROUND_TIME = 75.f;
 
 Color TeamColor(int team) {
@@ -35,7 +39,9 @@ std::string TeamName(int team) {
     return "?";
 }
 
-//Antoine want to use memset() to 0 but can't with containers in the struct like std::string
+// --- Starting matches and rounds ---
+// Antoine wanted to memset() this to 0, but can't: the struct has containers like std::string.
+// mira: no memset. we know. stop suggesting memset.
 static void InitCharacter(Fighter& character) {
     character.vel         =  {0, 0, 0};
     character.pitch       =  0;

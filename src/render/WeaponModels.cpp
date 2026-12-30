@@ -1,4 +1,7 @@
+// The Blender rifle, knife and charm models: loading them, skin textures and shaders, and menu previews.
+
 #include "WeaponModels.hpp"
+
 #include "../core/Utils.hpp"
 
 #include <algorithm>
@@ -13,6 +16,7 @@
 #endif
 extern "C" {
 unsigned char BB_GLAPI glIsEnabled(unsigned int cap);
+// kai: raylib won't give us these, so we ask OpenGL ourselves. a little cursed. works though.
 void BB_GLAPI glGetIntegerv(unsigned int pname, int* data);
 void BB_GLAPI glEnable(unsigned int cap);
 void BB_GLAPI glDisable(unsigned int cap);
@@ -20,6 +24,7 @@ void BB_GLAPI glScissor(int x, int y, int width, int height);
 }
 static const unsigned int GL_SCISSOR_BOX_ = 0x0C10, GL_SCISSOR_TEST_ = 0x0C11;
 
+// --- Models, skin textures and shaders ---
 // One .glb per part. The ones that move (bolt, magazine) and the ones that change colour (painted parts,
 // scope tube) are separate files so the game can move and colour them on their own.
 enum Part { SNIPER_BODY, SNIPER_FRAME, SNIPER_SCOPE, SNIPER_BOLT, SNIPER_MAG, KNIFE_BLADE, KNIFE_PARTS, PART_COUNT };
@@ -103,6 +108,7 @@ static std::string FindModelsFolder() {
     return "";
 }
 
+// --- Loading ---
 bool LoadWeaponModels() {
     const std::string dir = FindModelsFolder();
     if (dir.empty()) {
@@ -171,6 +177,7 @@ void UnloadWeaponModels() {
 
 bool WeaponModelsLoaded() { return loaded; }
 
+// --- Drawing the weapons ---
 static uint64_t SkinKey(const Skin* skin, int weapon) {
     return skin ? ((uint64_t)(skin->cat + 1) << 40) | ((uint64_t)(uint32_t)(skin->pattern & 1) << 32) |
                       (uint64_t)(skin->wear * 1000) | ((uint64_t)weapon << 62)
@@ -303,7 +310,8 @@ bool DrawCharmPreview(int cat, Rectangle r) {
     return true;
 }
 
-// --- Menu previews: the real model with its skin, seen from the side ---
+// --- Menu previews ---
+// The real model with its skin, seen from the side.
 bool DrawWeaponPreview(const Skin* skin, int weapon, Rectangle r) {
     if (!loaded || r.width < 4 || r.height < 4) return false;
     // Render a bit sharper than the box it's shown in, within reason.

@@ -5,9 +5,9 @@
 #include "../core/types.hpp"
 #include "net_transport.hpp"
 
-void NetJoin(uint64_t lobbyId, const std::string& label);
-void NetClientHit(int victim, float dmg, bool head, const char* how);
-void NetClientInterpolate(float dt);
-void NetClientHandle(const transport::Event& e);
+void NetJoin(uint64_t lobbyId, const std::string& label);             // join a game from the list (label: shown while connecting)
+void NetClientHit(int victim, float dmg, bool head, const char* how);  // tell the host we hit someone; it decides the damage
+void NetClientInterpolate(float dt);                                   // move the other players smoothly between snapshots
+void NetClientHandle(const transport::Event& e);                       // a message from the host (see MsgType)
 
 #endif

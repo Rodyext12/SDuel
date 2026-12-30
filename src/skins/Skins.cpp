@@ -1,8 +1,12 @@
+// Weapon skins: values, the Blender skin images with wear and patterns, case rolls and trade codes.
+
 #include "Skins.hpp"
+
 #include "../core/Utils.hpp"
 
 #include <algorithm>
 
+// --- Value ---
 static const int RARITY_VALUE[] = {40, 120, 400, 1500};
 
 const char* ConditionName(float w) {
@@ -23,7 +27,8 @@ static float ConditionMult(float w) {
 
 int SellValue(const Skin& s) { return (int)(RARITY_VALUE[CATALOG[s.cat].rarity] * ConditionMult(s.wear) * 0.5f); }
 
-// --- The skin images, painted in Blender (tools/blender/make_skins.py) ---
+// --- The skin images ---
+// Painted in Blender (tools/blender/make_skins.py).
 // Each one is laid out like the weapon's UVs: x along the weapon, y from its top to its bottom. The alpha
 // channel marks glowing paint (255 = plain paint, down to 128 = full glow). wear.png says where paint comes
 // off first as a skin gets more worn.
@@ -63,6 +68,7 @@ void UnloadSkinImages() {
 
 bool SkinImagesLoaded() { return imagesLoaded; }
 
+// --- Building a skin's image ---
 static int Pixel(float t, int size) { return std::max(0, std::min(size - 1, (int)(t * size))); }
 
 static Color Texel(const Image& img, float u, float v) {
@@ -119,6 +125,8 @@ Image MakeSkinImage(const Skin* s) {
     return img;
 }
 
+// --- Case rolls ---
+// juno: the odds are fair. I checked. I still got Traffic Cone four times in a row.
 Skin RollSkin(int weapon) {
     const int r = irand(0, 999);
     const Rarity rar = r < 700 ? COMMON : r < 920 ? RARE : r < 990 ? EPIC : LEGENDARY;
@@ -146,8 +154,10 @@ Charm RollCharm() {
 
 int CharmSellValue(const Charm& c) { return (int)(RARITY_VALUE[CHARMS[c.cat].rarity] * 0.4f); }
 
+// --- Trade codes ---
 // Trading works by copying a code: the sender loses the skin, and whoever pastes the code gets it.
 // The checksum only stops typos and casual editing; it is not real security.
+// mira: the checksum is so nobody types a fake code and gives themselves a Golden Crown. I see you.
 static uint32_t CodeChecksum(int cat, int pat, int wearI) { return hash3(cat * 31 + 7, pat * 17 + 3, wearI) % 100000; }
 
 std::string MakeTradeCode(const Skin& s) {

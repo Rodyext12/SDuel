@@ -1,16 +1,21 @@
+// The match maps made in Blender: loading them and drawing the current one.
+
 #include "Maps.hpp"
+
 #include "../core/Utils.hpp"
 
 #include <cmath>
 #include <fstream>
 #include <sstream>
 
+// --- The map list ---
 static std::vector<GameMap> maps;
 static int current = -1;
 
 // In the order they're played (the match moves to the next one each round).
 static const char* MAP_KEYS[] = {"dockyard", "frost"};
 
+// --- Loading ---
 static std::string FindMapsFolder() {
     const std::string tries[] = {"assets/maps/", std::string(GetApplicationDirectory()) + "assets/maps/"};
     for (const std::string& dir : tries)
@@ -18,6 +23,7 @@ static std::string FindMapsFolder() {
     return "";
 }
 
+// kai: colour space stuff. if the maps look washed out, start here.
 static unsigned char ToSrgb(unsigned char v) {
     const float c = v / 255.f;
     const float s = c <= 0.0031308f ? c * 12.92f : 1.055f * powf(c, 1 / 2.4f) - 0.055f;
@@ -101,6 +107,7 @@ void UnloadMaps() {
     current = -1;
 }
 
+// --- Using them ---
 int MapCount() { return (int)maps.size(); }
 const GameMap& GetMap(int i) { return maps[i]; }
 int CurrentMap() { return current; }

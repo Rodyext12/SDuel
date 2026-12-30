@@ -1,4 +1,7 @@
+// The lobby: walking around, the duel pads, the armory, and the name tags and room panel.
+
 #include "Lobby.hpp"
+
 #include "../core/Utils.hpp"
 #include "../game/Fighter.hpp"
 #include "../game/Game.hpp"
@@ -9,13 +12,13 @@
 #include "../render/Scene.hpp"
 #include "../render/WeaponModels.hpp"
 #include "../save/Profile.hpp"
-#include "../ui/Menus.hpp"
-#include "../save/Profile.hpp"
 #include "../skins/Skins.hpp"
+#include "../ui/Menus.hpp"
 #include "../ui/MultiplayerMenu.hpp"
 #include "../ui/Widgets.hpp"
 #include "../world/World.hpp"
 
+// --- Settings and helpers ---
 static const float PAD_TIME = 2.f;  // standing on a pad this long starts it (offline)
 
 static bool Online() { return net.mode != 0 && net.inRoom; }
@@ -23,7 +26,8 @@ static bool Online() { return net.mode != 0 && net.inRoom; }
 // Which member of the room I am (the host is always 0).
 static int MyIndex() { return NetIsHost() ? 0 : net.myIndex; }
 
-// --- The armory: online it takes turns showing everyone's loadout ---
+// --- The armory ---
+// Online it takes turns showing everyone's loadout.
 static const float ARMORY_SHOW_TIME = 5.f;   // seconds on each player before moving to the next
 static const float ARMORY_NEAR = 5.5f;       // close enough to flip through it with E
 static int armoryShow = 0;                   // which member it's showing
@@ -48,6 +52,7 @@ static ArmoryEntry ArmoryShowing() {
 
 static bool NearArmory() { return !game.f.empty() && Vector2Length({game.f[0].pos.x, game.f[0].pos.z}) < ARMORY_NEAR; }
 
+// juno: yes you can stand here staring at your own skin forever. no one will judge you. (I will.)
 static void UpdateArmory(float dt) {
     const int n = ArmoryCount();
     armoryT += dt;
@@ -57,6 +62,7 @@ static void UpdateArmory(float dt) {
     if (armoryShow >= n) { armoryShow = 0; armoryT = 0; }
 }
 
+// --- Update ---
 void UpdateLobby(float dt) {
     UpdateArmory(dt);
     const bool pad = IsGamepadAvailable(0);
@@ -112,7 +118,6 @@ void UpdateLobby(float dt) {
 }
 
 // --- Drawing ---
-
 // The "BOLT & BLADE" sign on the back wall, drawn once into a texture.
 static Texture2D TitleTexture() {
     static Texture2D tex{};
@@ -253,6 +258,7 @@ void DrawLobby3D(Camera3D& cam) {
     EndMode3D();
 }
 
+// --- HUD: name tags, the armory label and the room panel ---
 static bool OnScreen(Vector3 p, const Camera3D& cam) {
     return Vector3DotProduct(Vector3Subtract(p, cam.position), Vector3Subtract(cam.target, cam.position)) > 0;
 }

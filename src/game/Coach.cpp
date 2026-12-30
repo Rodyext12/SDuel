@@ -1,8 +1,11 @@
+// The sensitivity coach: measures your flicks in real matches and suggests a sensitivity.
+
 #include "Coach.hpp"
-#include "PlayerInput.hpp"
+
 #include "../core/Utils.hpp"
 #include "Combat.hpp"
 #include "Game.hpp"
+#include "PlayerInput.hpp"
 #include "../save/Profile.hpp"
 
 // Watches each fast mouse "flick". When the mouse settles, it finds the enemy head nearest the

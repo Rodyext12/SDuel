@@ -23,9 +23,9 @@ struct GameMap {
 int             LoadMaps();              // loads every map in assets/maps; returns how many
 void            UnloadMaps();
 int             MapCount();
-const GameMap&  GetMap(int i);
+const GameMap&  GetMap(int i);           // map i, from 0 to MapCount() - 1
 int             CurrentMap();            // the map being played, or -1 (lobby, range, or no map files)
-void            SetCurrentMap(int i);
-void            DrawCurrentMap();
+void            SetCurrentMap(int i);    // -1 for none
+void            DrawCurrentMap();        // its model with baked lighting, and the scenery around it
 
 #endif

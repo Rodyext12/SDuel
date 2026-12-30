@@ -1,11 +1,16 @@
+// The world: themes and generated textures, collision (walls and ramps), the arena and the lobby.
+
 #include "World.hpp"
+
+#include "../core/Utils.hpp"
 #include "Maps.hpp"
 #include "Nav.hpp"
-#include "../core/Utils.hpp"
 
 // Every texture is generated in code when a map loads, so there are no image files to ship.
 // A map theme is really just a palette that gets fed into these generators.
 
+// --- Themes and textures ---
+// kai: every texture is made in code, no image files. if you add image files, tell mira first.
 struct Theme { Color wall, dark, hazA, hazB, floor, crate, trim, lamp, skyTop, skyBottom; };
 
 static const Theme THEMES[] = {
@@ -114,6 +119,7 @@ void SetTheme(int t) {
     curTheme = t;
 }
 
+// --- Drawing helpers ---
 // Box with per-face shading (fake sunlight) and world-aligned tiling.
 void DrawTexBox(const BoundingBox& b, int mat) {
     const MatInfo& m = mats[mat];
@@ -169,6 +175,7 @@ void DrawCubeS(Vector3 p, float w, float h, float l, Color c) {
     rlEnd();
 }
 
+// --- Collision: walls, ramps and decor ---
 std::vector<Box> walls;   // solid
 std::vector<Ramp> ramps;  // solid slopes (only the Blender maps have them)
 
@@ -224,6 +231,7 @@ static void AddMirrored(Vector3 c, Vector3 size, int mat) {
 
 void AddDecor(Vector3 mn, Vector3 mx, int mat) { decor.push_back({{mn, mx}, mat}); }
 
+// --- The arena ---
 // Trim on the inside of the outer walls: a darker strip along the floor and a thin hazard stripe higher up.
 void WallTrim(float X, float Z) {
     const float e = 0.04f;
@@ -295,6 +303,7 @@ void BuildArena(int round) {
     BuildNav();
 }
 
+// --- The lobby ---
 std::vector<Pad> pads;
 
 void BuildLobby() {
@@ -335,6 +344,7 @@ void BuildLobby() {
     }
 }
 
+// --- Ray tests ---
 // How far a ray gets before it hits a wall (1e9 if it never does). Doesn't look at players.
 float RayWalls(Ray r, float maxDist) {
     float best = 1e9f;

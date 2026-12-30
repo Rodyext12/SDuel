@@ -1,4 +1,7 @@
+// Smooth movement for other players: plays their snapshots back a little in the past.
+
 #include "Interp.hpp"
+
 #include "../core/Utils.hpp"
 
 void TrailClear(Fighter& f) { f.trail.n = 0; }

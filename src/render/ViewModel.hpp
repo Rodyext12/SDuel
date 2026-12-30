@@ -6,6 +6,8 @@
 #include "../game/Fighter.hpp"
 
 // First-person animation state for the local player.
+// sway: the gun lagging behind when you turn. charm*: the charm swinging. bob: walking bob. inspect: the
+// F inspect animation. muzzle: the flash. roll / camRoll: tilting when strafing. punch: recoil kick. fov: degrees.
 struct ViewAnim {
     Vector2 sway{}, charmAng{}, charmVel{};
     float prevStrafe = 0;
@@ -13,7 +15,7 @@ struct ViewAnim {
 };
 extern ViewAnim view;
 
-void UpdateViewAnim(const Fighter& p, float dt);
+void UpdateViewAnim(const Fighter& p, float dt);   // every frame, before drawing
 void DrawViewModel(const Fighter& p, bool yours = true);   // yours = false: someone else's gun (kill cam): no skin or charm
 
 #endif

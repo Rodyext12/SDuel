@@ -1,7 +1,11 @@
+// Fighters: aim directions, head and eye positions, and movement (walking, jumping, sliding, ramps).
+
 #include "Fighter.hpp"
+
 #include "../core/Utils.hpp"
 #include "../world/World.hpp"
 
+// --- Directions and body positions ---
 Vector3 Forward(float yaw, float pitch) { return {cosf(pitch) * sinf(yaw), sinf(pitch), cosf(pitch) * cosf(yaw)}; }
 
 Vector3 FlatForward(float yaw) { return {sinf(yaw), 0, cosf(yaw)}; }
@@ -26,6 +30,7 @@ Vector3 HeadPos(const Fighter& character) {
     return {character.pos.x + forward.x * sinf(lean) * 0.8f, character.pos.y + character.eyeH, character.pos.z + forward.z * sinf(lean) * 0.8f};
 }
 
+// --- Movement ---
 // Turn a flat direction toward another one, by at most maxAngle radians. Keeps the length.
 static Vector3 TurnToward(Vector3 v, Vector3 target, float maxAngle) {
     const float len = sqrtf(v.x * v.x + v.z * v.z), tl = sqrtf(target.x * target.x + target.z * target.z);
@@ -36,6 +41,7 @@ static Vector3 TurnToward(Vector3 v, Vector3 target, float maxAngle) {
     return {sinf(a) * len, v.y, cosf(a) * len};
 }
 
+// kai: any higher and crates turn into stairs. any lower and ramps feel sticky. leave it.
 static const float STEP_UP = 0.5f;   // tallest step you can walk up without jumping
 
 void MoveFighter(Fighter& character, Vector3 wish, bool jump, bool crouch, float dt) {
