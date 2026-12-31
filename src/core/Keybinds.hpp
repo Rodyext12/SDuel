@@ -73,6 +73,16 @@ typedef enum {
     bb_mouse       = 1,
     bb_keybord     = 2,
     bb_gamepad     = 3,
+    /*
+    * bb_mouse_x_vel|
+    * bb_mouse_y_vel|
+    - - -           | we don’t use for mouse and joystick input,
+    * bb_gamepad_l_x| for consistency we could add that to input manager so the are all,
+    * bb_gamepad_l_y| game/ui input are computed at one point in code before the logic kick in.
+    * *             |
+    * bb_gamepad_r_x|
+    * bb_gamepad_r_y|
+    */
     //-              //
     bb_input_press = 4,
     //-              //
