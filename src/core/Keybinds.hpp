@@ -71,15 +71,25 @@ typedef  int16_t  bb_key;
 
 // can use with bitwise operator to allow multie input metod
 typedef enum {
-    bb_input_none = 0,
-    bb_mouse      = 1,
-    bb_keybord    = 2,
-    bb_gamepad    = 3,
-    //-             //
-    bb_game_input = 4,  // game action
-    bb_menu_input = 5, // as movind in UI or pressing a button
-    bb_off_inputs = 6,
+    bb_input_none  = 0,
+    bb_mouse       = 1,
+    bb_keybord     = 2,
+    bb_gamepad     = 3,
+    //-              //
+    bb_input_press = 4,
+    //-              //
+    bb_game_input  = 5, // game action
+    bb_menu_input  = 6, // as movind in UI or pressing a button
+    bb_off_inputs  = 7,
 }  bb_input_type;
+
+
+typedef enum {
+    bb_device_none    = 0,
+    bb_device_mouse   = bb_mouse,
+    bb_device_keybord = bb_keybord,
+    bb_device_gamepad = bb_gamepad,
+}  bb_physical_device;
 
 
 typedef enum {
@@ -87,6 +97,7 @@ typedef enum {
     bb_readMode_game = bb_game_input, // only read game input
     bb_readMode_menu = bb_menu_input, // only read menu input
 }  bb_input_read_mode;
+
 
 
 typedef struct {
@@ -107,22 +118,18 @@ class bb_inputs_manager {
         bb_inputs_manager();
         ~bb_inputs_manager();
         //-              //
-        void             Rebind(bb_keybind action, int key, bb_input_type type);
-        void             RebindAll(bb_keybind action[BB_KEYBINDS_SIZE], int key[BB_KEYBINDS_SIZE], bb_input_type type[BB_KEYBINDS_SIZE]);
+        void             Rebind(bb_keybind action, bb_input_read_mode readMode, bb_physical_device device, int key, bool pressMode);
+        void             RebindNAction(size_t size, bb_keybind* action, bb_input_read_mode* readMode, bb_physical_device* device, int* key, bool* pressMode);
         //-              //
         void             UpdateReadMode(bb_input_read_mode mode);
         void             UpdateInput(void);
-        //-              //
-        //bb_input_preset  GetInputMode(void) const;
-        //void             SetCurrentInput(bb_input_preset type);
         //-              //
         bool             IsActionSet(bb_keybind action) const;
         //-              //
         float            ReadAction(bb_keybind action) const;
     private:
-        bb_inputs        __keyBinds;
-        std::bitset<16>  __flags;
-        
+        bb_inputs        keyBinds;
+        std::bitset<16>  flags;
 };
 
 
