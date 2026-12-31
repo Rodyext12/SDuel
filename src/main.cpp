@@ -57,6 +57,7 @@ static void HandleSteamOverlay() {
 //   --fullscreen
 //   --width=
 //   --height=
+//   --maxfps=
 // Ideas to add (! = only in test builds, not in the release version):
 //   General: --noSteam
 //            --offline         like --noSteam, but also turns off the rest of multiplayer
@@ -118,7 +119,12 @@ int main(int ac, char** av) {   // the standard form, which every compiler accep
     setStartWindowSize(width, height);
     InitWindow(width, height, "Bolt & Blade");   // open at the asked-for size (it used to open at 900x900 and jump)
     SetExitKey(KEY_NULL);
-    SetTargetFPS(144);
+    int fps = 144;
+    if (game.isFlag("maxfps")) {
+        int temp = std::atoi(game.flags["maxfps"].c_str());
+        if (temp != 0 && temp > 0) { fps = temp; }
+    }
+    SetTargetFPS(fps);
     SetWindowSize(width, height);
     if (game.isFlag("fullscreen")) {
         ToggleFullscreen();
