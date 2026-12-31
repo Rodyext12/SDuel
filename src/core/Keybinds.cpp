@@ -29,7 +29,7 @@ const int bb_default_keys[BB_KEYBINDS_SIZE][4] = {
     { bb_game_input, bb_keybord,    KEY_R, true },              //BB_RELOAD_WEPON
     //-            |                |                           //
     { bb_game_input, bb_mouse,      MOUSE_BUTTON_RIGHT, false },//BB_AIM_WEPON
-    { bb_game_input, bb_mouse,      MOUSE_BUTTON_LEFT,  false },//BB_SHOOT_WEPON
+    { bb_game_input, bb_mouse,      MOUSE_BUTTON_LEFT,  true  },//BB_SHOOT_WEPON
     //-  MENU      |                |                           //
     { bb_menu_input, bb_keybord,    KEY_UP     , true},         //BB_MENU_UP
     { bb_menu_input, bb_keybord,    KEY_DOWN   , true},         //BB_MENU_DOWN
@@ -64,7 +64,7 @@ bb_inputs_manager::bb_inputs_manager(void)  {
 bb_inputs_manager::~bb_inputs_manager(void) {  }
 
 // rebind a action to a key from mouse or keybord or gamepad
-void  bb_inputs_manager::Rebind(bb_keybind action, bb_input_read_mode readMode, bb_physical_device device, int key, bool pressMode = false) {
+void  bb_inputs_manager::Rebind(bb_keybind action, bb_input_read_mode readMode, bb_physical_device device, int key, bool pressMode) {
     input_value v;
     v.input.set(readMode);
     v.input.set(device);

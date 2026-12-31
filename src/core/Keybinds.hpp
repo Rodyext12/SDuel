@@ -2,7 +2,6 @@
 # define BB_KEYBINDS_HPP
 
 # include <map>
-# include <math.h> // for int32_t
 # include <bitset>
 
 // - Antoine
@@ -19,7 +18,6 @@
 *    the idea is to be able to customise those input at run time,
 *    and have a switch menu to rebind them yourself.
 *    -
-*    i included a 
 ?   note:
 *       it late and i’m not sure witch one of you are working on the save system,
 *       but feel free to implement a `ExportKeybind()` or something similar to get them in and out at startup.
@@ -118,7 +116,7 @@ class bb_inputs_manager {
         bb_inputs_manager();
         ~bb_inputs_manager();
         //-              //
-        void             Rebind(bb_keybind action, bb_input_read_mode readMode, bb_physical_device device, int key, bool pressMode);
+        void             Rebind(bb_keybind action, bb_input_read_mode readMode, bb_physical_device device, int key, bool pressMode = false);
         void             RebindNAction(size_t size, bb_keybind* action, bb_input_read_mode* readMode, bb_physical_device* device, int* key, bool* pressMode);
         //-              //
         void             UpdateReadMode(bb_input_read_mode mode);
