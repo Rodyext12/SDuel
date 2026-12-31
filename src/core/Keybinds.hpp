@@ -1,6 +1,10 @@
 #ifndef  BB_KEYBINDS_HPP
 # define BB_KEYBINDS_HPP
 
+# include <map>
+# include <math.h> // for int32_t
+# include <bitset>
+
 // - Antoine
 
 //# error "no code was tested yet, do not use"
@@ -15,6 +19,7 @@
 *    the idea is to be able to customise those input at run time,
 *    and have a switch menu to rebind them yourself.
 *    -
+*    i included a 
 ?   note:
 *       it late and i’m not sure witch one of you are working on the save system,
 *       but feel free to implement a `ExportKeybind()` or something similar to get them in and out at startup.
@@ -49,55 +54,75 @@ typedef enum {
     //-         //
     BB_AIM_WEPON,
     BB_SHOOT_WEPON,
+    //- MENU    //
+    BB_MENU_UP,     //|-----
+    BB_MENU_DOWN,   //|
+    BB_MENU_LEFT,   //| unsure if we are going to use this
+    BB_MENU_RIGHT,  //|
+    BB_MENU_CONFIM, //|
+    BB_MENU_BACK,   //|----
     //-         //
     BB_KEYBINDS_SIZE // keep in last to know the size of enum
 }  bb_keybind;
 
+// were you store bb_keybind
+typedef  int16_t  bb_key;
+
 
 // can use with bitwise operator to allow multie input metod
 typedef enum {
-    bb_input_none = 0b0,
-    bb_mouse      = 0b001,
-    bb_keybord    = 0b010,
-    bb_gamepad    = 0b100,
+    bb_input_none = 0,
+    bb_mouse      = 1,
+    bb_keybord    = 2,
+    bb_gamepad    = 3,
+    //-             //
+    bb_game_input = 4,  // game action
+    bb_menu_input = 5, // as movind in UI or pressing a button
+    bb_off_inputs = 6,
 }  bb_input_type;
 
+
+typedef enum {
+    bb_readMode_node = 0,             // ignore all inputs
+    bb_readMode_game = bb_game_input, // only read game input
+    bb_readMode_menu = bb_menu_input, // only read menu input
+}  bb_input_read_mode;
+
+
 typedef struct {
-    bb_input_type  input;
-    int            key;
-    int            gamePadKey;
-    float          value;
+    std::bitset<16> input;      // way you read the key / what it use for
+    int             key;        // raylib key
+    int             gamePadKey; // raylib gamepadkey
+    float           value;      // return a value in bettween -1 and 1
     // use a float for gamepad,
     // and keybord that can preduce none binary inputs
 }  input_value;
 
-#include <map>
-
-typedef  int  bb_key;
-
 typedef  std::map<bb_key, input_value>  bb_inputs;
-typedef  bb_inputs::iterator          bb_input_it;
-typedef  bb_inputs::const_iterator  c_bb_input_it;
+typedef  bb_inputs::iterator            bb_input_it;
+typedef  bb_inputs::const_iterator    c_bb_input_it;
 
 class bb_inputs_manager {
     public:
         bb_inputs_manager();
         ~bb_inputs_manager();
-        //-            //
-        void           Rebind(bb_keybind action, int key, bb_input_type type = bb_keybord);
-        void           RebindAll(bb_keybind action[BB_KEYBINDS_SIZE], int key[BB_KEYBINDS_SIZE], bb_input_type type = bb_keybord);
-        //-            //
-        void           UpdateInput(void);
-        //-            //
-        bb_input_type  GetInputMode(void) const;
-        void           SetCurrentInput(bb_input_type type);
-        //-            //
-        bool           IsActionSet(bb_keybind action) const;
-        //-            //
-        float          ReadAction(bb_keybind action) const;
+        //-              //
+        void             Rebind(bb_keybind action, int key, bb_input_type type);
+        void             RebindAll(bb_keybind action[BB_KEYBINDS_SIZE], int key[BB_KEYBINDS_SIZE], bb_input_type type[BB_KEYBINDS_SIZE]);
+        //-              //
+        void             UpdateReadMode(bb_input_read_mode mode);
+        void             UpdateInput(void);
+        //-              //
+        //bb_input_preset  GetInputMode(void) const;
+        //void             SetCurrentInput(bb_input_preset type);
+        //-              //
+        bool             IsActionSet(bb_keybind action) const;
+        //-              //
+        float            ReadAction(bb_keybind action) const;
     private:
-        bb_inputs      __inputs;
-        short          __current = bb_keybord | bb_mouse; // default keybord and mouse
+        bb_inputs        __keyBinds;
+        std::bitset<16>  __flags;
+        
 };
 
 

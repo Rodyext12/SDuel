@@ -71,6 +71,7 @@ set(STEAM_APP_ID 480 CACHE STRING "Steam App ID")
 file(WRITE "${CMAKE_BINARY_DIR}/steam_appid.txt" "${STEAM_APP_ID}")
 
 add_executable(BoltAndBlade
+  src/core/Keybinds.cpp
   src/main.cpp
   src/core/Utils.cpp
   src/game/Bots.cpp

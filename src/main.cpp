@@ -214,7 +214,7 @@ int main(int ac, char** av) {   // the standard form, which every compiler accep
         BeginDrawing();
         ClearBackground(skyBottom);
         DrawRectangleGradientV(0, 0, sw, sh, skyTop, skyBottom);
-
+        game.inputManager.UpdateInput();
         if (game.screen == SCR_LOBBY) {
             DrawLobby3D(cam);
             DrawLobbyHUD(cam, sw, sh);

@@ -43,12 +43,13 @@ void PlayerLook(Fighter& character) {
 void PlayerMove(Fighter& character, float dt, bool frozen) {
     Vector3 wish{0, 0, 0};
     const Vector3 fw = FlatForward(character.yaw), rt = FlatRight(character.yaw);
-    if (IsKeyDown(KEY_W)) wish = Vector3Add(wish, fw);
-    if (IsKeyDown(KEY_S)) wish = Vector3Subtract(wish, fw);
-    if (IsKeyDown(KEY_D)) wish = Vector3Add(wish, rt);
-    if (IsKeyDown(KEY_A)) wish = Vector3Subtract(wish, rt);
-    bool jump = IsKeyDown(KEY_SPACE);
-    bool crouch = IsKeyDown(KEY_C) || IsKeyDown(KEY_LEFT_CONTROL);
+    //printf("%f key w\n", game.inputManager.ReadAction(BB_MOVE_FORWARD));
+    if (game.inputManager.ReadAction(BB_MOVE_FORWARD))  wish = Vector3Add(wish, fw);
+    if (game.inputManager.ReadAction(BB_MOVE_BACKWARD)) wish = Vector3Subtract(wish, fw);
+    if (game.inputManager.ReadAction(BB_MOVE_RIGHT))    wish = Vector3Add(wish, rt);
+    if (game.inputManager.ReadAction(BB_MOVE_LEFT))     wish = Vector3Subtract(wish, rt);
+    bool jump = game.inputManager.ReadAction(BB_MOVE_JUMP);
+    bool crouch = game.inputManager.ReadAction(BB_MOVE_CROUCH);
     if (IsGamepadAvailable(0)) {
         const Vector2 move = PadStick(false);
         wish = Vector3Add(wish, Vector3Scale(rt, move.x));
@@ -64,17 +65,17 @@ void PlayerMove(Fighter& character, float dt, bool frozen) {
 void PlayerCombat(Fighter& character, bool frozen) {
     if (game.inputBlocked) { character.wantScope = false; return; }
     const bool pad = IsGamepadAvailable(0);
-    if (IsKeyPressed(KEY_ONE)) SwapWeapon(character, W_SNIPER);
-    if (IsKeyPressed(KEY_TWO)) SwapWeapon(character, W_KNIFE);
-    if (IsKeyPressed(KEY_F) && character.reloadT <= 0 && character.scopeT < 0.05f && character.swingT <= 0) view.inspectT = 2.2f;
-    if (!KillCamActive() && (IsKeyPressed(KEY_Q) || GetMouseWheelMove() != 0 || (pad && IsGamepadButtonPressed(0, GAMEPAD_BUTTON_RIGHT_FACE_UP))))   // (Q skips a replay)
+    if (game.inputManager.ReadAction(BB_SWITCH_WEPON_1)) SwapWeapon(character, W_SNIPER);
+    if (game.inputManager.ReadAction(BB_SWITCH_WEPON_2))  SwapWeapon(character, W_KNIFE);
+    if (game.inputManager.ReadAction(BB_INSPECT_WEPON) && character.reloadT <= 0 && character.scopeT < 0.05f && character.swingT <= 0) view.inspectT = 2.2f;
+    if (!KillCamActive() && (game.inputManager.ReadAction(BB_SWITCH_PREV_WEPON) || GetMouseWheelMove() != 0 || (pad && IsGamepadButtonPressed(0, GAMEPAD_BUTTON_RIGHT_FACE_UP))))   // (Q skips a replay)
         SwapWeapon(character, character.weapon == W_SNIPER ? W_KNIFE : W_SNIPER);
-    if ((IsKeyPressed(KEY_R) || (pad && IsGamepadButtonPressed(0, GAMEPAD_BUTTON_RIGHT_FACE_LEFT))) &&
+    if ((game.inputManager.ReadAction(BB_RELOAD_WEPON)|| (pad && IsGamepadButtonPressed(0, GAMEPAD_BUTTON_RIGHT_FACE_LEFT))) &&
         character.weapon == W_SNIPER && character.ammo < MAG_SIZE && character.reloadT <= 0)
         character.reloadT = RELOAD_TIME;
-    const bool fire = IsMouseButtonPressed(MOUSE_BUTTON_LEFT) || (pad && IsGamepadButtonPressed(0, GAMEPAD_BUTTON_RIGHT_TRIGGER_2));
-    const bool alt = IsMouseButtonDown(MOUSE_BUTTON_RIGHT) || (pad && IsGamepadButtonDown(0, GAMEPAD_BUTTON_LEFT_TRIGGER_2));
-    const bool altPressed = IsMouseButtonPressed(MOUSE_BUTTON_RIGHT) || (pad && IsGamepadButtonPressed(0, GAMEPAD_BUTTON_LEFT_TRIGGER_2));
+    const bool fire = game.inputManager.ReadAction(BB_SHOOT_WEPON) || (pad && IsGamepadButtonPressed(0, GAMEPAD_BUTTON_RIGHT_TRIGGER_2));
+    const bool alt = game.inputManager.ReadAction(BB_AIM_WEPON)  || (pad && IsGamepadButtonDown(0, GAMEPAD_BUTTON_LEFT_TRIGGER_2));
+    const bool altPressed = game.inputManager.ReadAction(BB_AIM_WEPON) || (pad && IsGamepadButtonPressed(0, GAMEPAD_BUTTON_LEFT_TRIGGER_2));
     if (character.weapon == W_SNIPER) {
         character.wantScope = alt;
         if (alt) view.inspectT = 0;

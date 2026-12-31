@@ -8,6 +8,7 @@
 #include "../core/types.hpp"
 #include "Fighter.hpp"
 #include "../skins/Skins.hpp"
+#include "../core/Keybinds.hpp"
 
 #include <map>
 
@@ -111,6 +112,8 @@ struct Game {
     std::map<std::string, std::string> flags;
     bool                               isFlag(const char* const  name);   // was --name given?
     bool                               isFlag(const std::string& name);
+    //
+    bb_inputs_manager                  inputManager;
 };
 extern Game game;
 
