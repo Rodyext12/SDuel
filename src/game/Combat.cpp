@@ -113,6 +113,7 @@ void FireSniper(int id) {
     KillCamShot(muzzle, h.point, game.tracers.back().c);
     NetOnTracer(id, muzzle, h.point, game.tracers.back().c);
     if (h.who >= 0 && game.f[h.who].team != character.team) Damage(h.who, id, 100, h.head, "SNIPER");
+    game.audio.PlayAudio("pew.mp3");
     character.ammo--;
     character.fireCd = BOLT_TIME;
     character.recoilT = 1.f;

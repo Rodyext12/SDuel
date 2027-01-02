@@ -10,6 +10,7 @@
 #include "../skins/Skins.hpp"
 
 #include <map>
+#include "../core/AudioManager.hpp"
 
 // Where you are: walking around the lobby, in a match, or in the shooting range sensitivity test.
 enum Screen { SCR_LOBBY, SCR_MATCH, SCR_RANGE };
@@ -111,6 +112,8 @@ struct Game {
     std::map<std::string, std::string> flags;
     bool                               isFlag(const char* const  name);   // was --name given?
     bool                               isFlag(const std::string& name);
+    //
+    AudioManager                       audio;
 };
 extern Game game;
 

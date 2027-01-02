@@ -119,6 +119,7 @@ int main(int ac, char** av) {   // the standard form, which every compiler accep
     setStartWindowSize(width, height);
     InitWindow(width, height, "Bolt & Blade");   // open at the asked-for size (it used to open at 900x900 and jump)
     SetExitKey(KEY_NULL);
+    SetRandomSeed(time(nullptr));
     int fps = 144;
     if (game.isFlag("maxfps")) {
         int temp = std::atoi(game.flags["maxfps"].c_str());
@@ -129,6 +130,8 @@ int main(int ac, char** av) {   // the standard form, which every compiler accep
     if (game.isFlag("fullscreen")) {
         ToggleFullscreen();
     }
+    game.audio.Init();
+    game.audio.AddAudio("assets/audio/sound/pew.mp3");
     LoadProfile();
     LoadSkinImages();  // skins painted in Blender (assets/skins)
     LoadWeaponModels();  // the Blender-made rifle and knife; the old drawn ones are used if the files are missing
@@ -137,11 +140,14 @@ int main(int ac, char** av) {   // the standard form, which every compiler accep
     // close together far away don't flicker. Only the first-person gun uses a closer one (render/ViewModel.cpp).
     rlSetClipPlanes(WORLD_NEAR, WORLD_FAR);
     GoToLobby();
-
+    game.audio.ImportMusic("assets/audio/music");
+    //game.audio.PlayAudio("Backrooms - Still Life (Saxrooms Cover) - Nick Zoulek.mp3", 0.05, 0, e_music);
+    game.audio.PlayAudio("pew.mp3", 1);
     while (!WindowShouldClose() && !game.quit) {
+        game.audio.StartMusic();
+        game.audio.Update();
         const float dt = std::min(GetFrameTime(), 0.05f);
         const int sw = GetScreenWidth(), sh = GetScreenHeight();
-
         UiBeginFrame();  // controller navigation for menus
         NetUpdate(dt);
         HandleSteamOverlay();
@@ -220,7 +226,6 @@ int main(int ac, char** av) {   // the standard form, which every compiler accep
         BeginDrawing();
         ClearBackground(skyBottom);
         DrawRectangleGradientV(0, 0, sw, sh, skyTop, skyBottom);
-
         if (game.screen == SCR_LOBBY) {
             DrawLobby3D(cam);
             DrawLobbyHUD(cam, sw, sh);
@@ -268,8 +273,13 @@ int main(int ac, char** av) {   // the standard form, which every compiler accep
             DrawRectangle(sw / 2 - tw / 2 - 14, sh - 110, tw + 28, 36, {0, 0, 0, 200});
             DrawText(game.toast.c_str(), sw / 2 - tw / 2, sh - 102, 20, WHITE);
         }
+        //! exp:
+        const pMusic& mu = game.audio.GetCurrentMusic();
+        DrawText(TextFormat("name:%s\n%1.f/%1.f", mu.name, mu.time, mu.total), 90, 90, 20, GREEN);
+        //!
         EndDrawing();
     }
+    game.audio.Clean();
     SaveProfile();
     NetLeave();
     transport::Shutdown();
